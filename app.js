@@ -2113,14 +2113,14 @@ function ckBounds(plan){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const add=(p,m)=>{m=m|
   (plan.items||[]).forEach(it=>{if(it.pts)it.pts.forEach(p=>add(p,(it.th||.1)/2+.3));if(it.t==="stair")ckStairPts(it).forEach(p=>add(p));if(it.t==="text")add([it.x,it.y],1);if(it.t==="dim"){add(it.a,.6);add(it.b,.6)}});
   return x0>x1?null:[x0,y0,x1,y1]}
 function ckPng(plan,maxW,meta){const b=ckBounds(plan);if(!b)return Promise.resolve(null);meta=meta||{};const pad=1.7,wm=b[2]-b[0]+pad*2,hm=b[3]-b[1]+pad*2;
-  const TT=ckTotals(plan),rooms=plan.tot===false?[]:TT.rooms,nr=Math.min(rooms.length,12),rowsN=Math.min(4,nr),W=Math.round(maxW||2000),top=40,bot=nr?Math.max(150,118+rowsN*30):150,s=Math.min((W-80)/wm,(W*1.3-top-bot)/hm),H=Math.round(hm*s+top+bot);
+  const TT=ckTotals(plan),rooms=plan.tot===false?[]:TT.rooms,nr=Math.min(rooms.length,12),rowsN=Math.min(4,nr),W=Math.round(maxW||2000),top=40,bot=nr?Math.max(184,118+rowsN*30):150,s=Math.min((W-80)/wm,(W*1.3-top-bot)/hm),H=Math.round(hm*s+top+bot);
   const V={W,H,s,tx:40+(W-80-wm*s)/2-(b[0]-pad)*s,ty:top-(b[1]-pad)*s};
   const fs=Math.round(Math.max(18,Math.min(30,s*.26)));let svg=ckSvg(plan,V,{bg:"#ffffff",fs});
   const sb=[1,2,5,10,20,50,100].find(m=>m*s>=140)||100,tot=plan.tot===false?0:TT.tot;
   const cw=Math.min(760,W*.46),cx=W-40-cw,cy=H-bot+22,ch=bot-44,ink="#1f2a37",lines=(meta.lines||[]).concat(tot?["Surface totale : "+ckM(tot).replace(/,00$/,"")+" m²"+(TT.ext?" (dont extérieurs "+ckM(TT.ext).replace(/,00$/,"")+" m²)":"")]:[]);
   let cart='<g font-family="Inter,system-ui,sans-serif"><rect x="'+cx+'" y="'+cy+'" width="'+cw+'" height="'+ch+'" fill="#fff" stroke="'+ink+'" stroke-width="2"/><rect x="'+cx+'" y="'+cy+'" width="10" height="'+ch+'" fill="'+((typeof getComputedStyle==="function"&&getComputedStyle(document.documentElement).getPropertyValue("--brand").trim())||"#1d6fe0")+'"/>'+
     '<text x="'+(cx+28)+'" y="'+(cy+38)+'" font-size="30" font-weight="700" fill="'+ink+'">'+ckEsc(meta.title||plan.name||"Croquis")+'</text>'+
-    lines.slice(0,2).map((l,k)=>'<text x="'+(cx+28)+'" y="'+(cy+70+k*26)+'" font-size="21" fill="'+(k?"#64748b":"#334155")+'">'+ckEsc(l)+'</text>').join("")+'</g>';
+    lines.slice(0,3).map((l,k)=>'<text x="'+(cx+28)+'" y="'+(cy+70+k*26)+'" font-size="21" fill="'+(k?"#64748b":"#334155")+'">'+ckEsc(l)+'</text>').join("")+'</g>';
   if(nr){const cols=Math.ceil(nr/4),colW=Math.min(380,(cx-60)/cols),y0=H-bot+30;
     cart+='<g font-family="Inter,system-ui,sans-serif"><text x="40" y="'+(y0+4)+'" font-size="19" font-weight="700" fill="'+ink+'">Surfaces des pièces'+(rooms.length>12?" (12 premières)":"")+'</text>'+
       rooms.slice(0,12).map((r,k)=>{const cx0=40+Math.floor(k/4)*colW,yy=y0+34+(k%4)*30;return '<text x="'+cx0+'" y="'+yy+'" font-size="18" fill="'+(r.top?"#334155":"#94a3b8")+'">'+ckEsc((r.top?"":"· ")+r.n)+'</text><text x="'+(cx0+colW-24)+'" y="'+yy+'" font-size="18" font-weight="600" text-anchor="end" fill="'+ink+'">'+ckM(r.a).replace(/,00$/,"")+' m²</text><line x1="'+cx0+'" y1="'+(yy+9)+'" x2="'+(cx0+colW-24)+'" y2="'+(yy+9)+'" stroke="#e2e8f0" stroke-width="1"/>'}).join("")+'</g>'}
