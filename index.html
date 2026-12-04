@@ -11,14 +11,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Valtera">
-<script src="boot.js?v=20261203232100"></script>
+<script src="boot.js?v=20261204001220"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="preload" href="vendor/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261203232100">
+<link rel="stylesheet" href="style.css?v=20261204001220">
 </head>
 <body>
 <section class="gate gut" id="gate" hidden>
@@ -74,6 +74,7 @@
   <button type="button" data-m="temoins" class="on"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="13.5" rx="1.6"/><path d="M12.5 11h6.4a1.6 1.6 0 0 1 1.6 1.6v7.9H3.5M7 10.5h2M7 14h2M7 17.5h2M15.5 14.5h2M15.5 17.5h2"/></svg></span><span class="t">Témoins</span><span class="nb" id="nbTem" hidden></span></button>
   <button type="button" data-m="carte" id="modCarte"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2-6-2Z"/><path d="M9 4.5v13M15 6.5v13"/></svg></span><span class="t">Carte</span></button>
   <button type="button" data-m="visites" id="modVisites"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2.2"/><path d="M9 4.5V3.4h6v1.1M9 12.6l2.1 2.1 4-4.2"/></svg></span><span class="t">Fiches de visite</span><span class="ts">Visites</span><span class="nb" id="nbVis" hidden></span></button>
+  <button type="button" data-m="km" id="modKm" hidden><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 16.5a8.4 8.4 0 1 1 15.6 0"/><path d="m12 13 3.6-4.2"/><circle cx="12" cy="13.4" r="1.4"/><path d="M7.5 19.5h9"/></svg></span><span class="t">Kilométrage</span><span class="ts">Km</span></button>
   <button type="button" data-m="admin" id="modAdmin" hidden><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 5 6v5.3c0 4.3 2.9 8 7 9.5 4.1-1.5 7-5.2 7-9.5V6l-7-2.8Z"/><path d="m9.2 12 2 2 3.8-3.9"/></svg></span><span class="t">Administration</span><span class="ts">Admin</span></button>
   <button type="button" data-m="dossiers" class="soon"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.6A1.6 1.6 0 0 1 5.1 6h3.8l2 2.1h8a1.6 1.6 0 0 1 1.6 1.6v7.7a1.6 1.6 0 0 1-1.6 1.6H5.1a1.6 1.6 0 0 1-1.6-1.6Z"/></svg></span><span class="t">Dossiers</span><span class="tag">bientôt</span></button>
   <button type="button" data-m="ia" class="soon"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2 13.7 9l4.8 1.7-4.8 1.7L12 17.2l-1.7-4.8-4.8-1.7L10.3 9Z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/></svg></span><span class="t">Assistant IA</span><span class="tag">bientôt</span></button>
@@ -142,6 +143,99 @@
     <p class="note" id="status" style="margin-top:14px"></p>
   </div>
 </main>
+
+<section class="gut km" id="kmView" hidden>
+  <div class="in">
+    <div class="hero khero">
+      <div class="km-head">
+        <div><h2>Kilométrage</h2><p class="meta">Note de frais kilométrique · <span id="kmNom"></span> · indice <b id="kmIx">1,50</b> DH/km · gasoil <b id="kmGx">15,90</b> DH/L · visible par toi seul</p></div>
+        <div class="km-mnav" role="group" aria-label="Mois"><button class="btn" type="button" id="kmPrev" aria-label="Mois précédent">‹</button><b id="kmMonth">…</b><button class="btn" type="button" id="kmNext" aria-label="Mois suivant">›</button></div>
+      </div>
+      <div class="km-dash">
+        <div><div class="km-odo" id="kmOdo" aria-live="polite"></div><div class="km-cap">kilomètres ce mois · <span id="kmDays">0</span> jour(s)</div></div>
+        <div class="km-figs">
+          <div class="km-fig"><span>À réclamer (km × indice)</span><strong id="kmRemb">0,00 DH</strong></div>
+          <div class="km-fig r"><span id="kmGLab">Gasoil du mois</span><strong id="kmGas">0,00 DH</strong><small id="kmGNote"></small></div>
+          <div class="km-fig g" id="kmNetBox"><span>Reste pour toi</span><strong id="kmNet">0,00 DH</strong></div>
+        </div>
+      </div>
+    </div>
+    <p class="km-warn" id="kmDenied" hidden>Le module n’a pas encore accès à ses données : les règles Firestore du Kilométrage doivent être publiées dans la console Firebase (projet valtera-1ad0f).</p>
+    <div class="km-grid">
+      <form class="panel" id="kmForm" autocomplete="off" novalidate>
+        <h3 id="kmFTitle">Nouveau trajet</h3>
+        <div class="km-2"><label>Date<input type="date" id="kmDate"></label><label>Kilomètres<input type="number" id="kmKm" inputmode="numeric" min="1" step="1" placeholder="ex. 85"></label></div>
+        <label>Descriptif, lieu de déplacement<input id="kmDesc" list="kmDl" placeholder="ex. Bureau + Tit Melil + Bouskoura"></label>
+        <datalist id="kmDl"></datalist>
+        <div class="km-sugg" id="kmSugg" hidden><span id="kmSuggTx"></span><button class="btn sm pri" type="button" id="kmSuggBtn">Utiliser</button></div>
+        <div class="km-chipsw"><span class="meta">Lieux fréquents : touche pour ajouter</span><div class="km-chips" id="kmChips"></div></div>
+        <details class="km-cpt" id="kmCpt"><summary>Avec le compteur (facultatif)</summary>
+          <div class="km-2"><label>Compteur au départ<input type="number" id="kmK0" inputmode="numeric"></label><label>Compteur au retour<input type="number" id="kmK1" inputmode="numeric"></label></div>
+          <span class="meta">Les kilomètres se calculent seuls ; le départ reprend le dernier compteur enregistré.</span></details>
+        <label>N° de dossier (Commentaire)<input id="kmRefs" placeholder="1664 1662 → 1664/2026 + 1662/2026"></label>
+        <span class="meta">Tape seulement les numéros : l’année s’ajoute. Ou écris « Étude de marché », « Courses »…</span>
+        <div class="km-acts"><button class="btn pri" type="submit" id="kmSave">Enregistrer le trajet</button><button class="btn" type="button" id="kmAg">Depuis l’agenda</button><button class="btn" type="button" id="kmCancel" hidden>Annuler</button></div>
+        <span class="note" id="kmFMsg" role="status"></span>
+      </form>
+      <div class="panel"><h3>Trajets de <span id="kmMName">…</span></h3><div id="kmTbl"></div></div>
+    </div>
+    <div class="panel km-card">
+      <h3>Carte gasoil</h3>
+      <p class="meta">Chaque recharge est divisée par l’indice pour savoir combien de kilomètres elle couvre. La différence entre la NDF et le gasoil payé avec la carte est ta part.</p>
+      <div class="km-kc">
+        <div class="km-plastic"><div class="t"><span class="chipc"></span><span>Carte gasoil</span></div><div><small>Solde de la carte</small><div class="km-bal" id="kmBal">0,00 DH</div></div><small id="kmKSub"></small></div>
+        <div class="km-cyc" id="kmCyc"></div>
+      </div>
+      <form class="km-row" id="kmKF" autocomplete="off" novalidate>
+        <label>Date<input type="date" id="kmKDate"></label>
+        <label>Montant (DH)<input type="number" id="kmKDh" step="0.01" min="0" inputmode="decimal" placeholder="1500"></label>
+        <button class="btn pri" type="submit" id="kmKAdd">Ajouter une recharge</button>
+        <button class="btn" type="submit" id="kmKOut">J’ai retiré ma part</button>
+      </form>
+      <span class="meta" id="kmWHint"></span><span class="note" id="kmKMsg" role="status"></span>
+      <div id="kmKTbl"></div>
+    </div>
+    <div class="panel">
+      <h3>Gasoil et indice</h3>
+      <p class="meta">Indice = prix du litre ÷ 10. Tu choisis d’arrondir vers le haut ou vers le bas, ou tu tapes toi-même l’indice que tu veux.</p>
+      <div class="km-ixc"><label>Prix du litre (DH/L)<input type="number" id="kmIpxIn" step="0.01" min="0" inputmode="decimal"></label><span class="km-eq">÷ 10 =</span><div><span class="meta">Indice exact</span><strong id="kmIraw">1,59</strong></div><div class="km-ixb" id="kmIxB"></div>
+        <label class="km-ixown">Ou ton propre indice (DH/km)<span><input type="number" id="kmIxIn" step="0.01" min="0" inputmode="decimal" placeholder="ex. 1,55"><button class="btn pri" type="button" id="kmIxSet">Appliquer</button></span></label></div>
+      <span class="note" id="kmIxMsg" role="status"></span>
+      <h4>Pleins</h4>
+      <p class="meta">À chaque plein, le montant et le prix du litre : les litres se calculent. Sans plein saisi, le gasoil du mois est estimé avec la consommation des réglages.</p>
+      <form class="km-row km-row5" id="kmPF" autocomplete="off" novalidate>
+        <label>Date<input type="date" id="kmPDate"></label>
+        <label>Montant payé (DH)<input type="number" id="kmPDh" step="0.01" min="0" inputmode="decimal" placeholder="800"></label>
+        <label>Prix du litre (DH/L)<input type="number" id="kmPPx" step="0.01" min="0" inputmode="decimal"></label>
+        <label>Litres (calculés)<input type="number" id="kmPL" step="0.01" min="0" inputmode="decimal"></label>
+        <label class="chk"><input type="checkbox" id="kmPCard" checked> Payé avec la carte</label>
+        <button class="btn pri" type="submit">Ajouter le plein</button>
+      </form>
+      <span class="note" id="kmPMsg" role="status"></span>
+      <div id="kmPTbl"></div>
+    </div>
+    <div class="panel">
+      <h3>Excel pour la société</h3>
+      <p class="meta">Même fiche que d’habitude : Date, Descriptif, Chevaux fiscaux, Nombre de kilomètres, Indice, Montant indemnisé, Commentaire, TOTAL, avec TOTAUX et TOTAL FRAIS.</p>
+      <div class="km-acts"><button class="btn pri" type="button" id="kmXMonth">Télécharger le mois</button><button class="btn" type="button" id="kmXYear">Télécharger l’année</button><span class="note" id="kmXMsg" role="status"></span></div>
+    </div>
+    <details class="panel km-set">
+      <summary><h3>Réglages et historique</h3></summary>
+      <form id="kmSF" autocomplete="off" novalidate><div class="km-sgrid">
+        <label>Nom sur la fiche<input id="kmSNom"></label>
+        <label>Chevaux fiscaux<input id="kmSCv" type="number" min="1" step="1"></label>
+        <label>Indice (DH/km)<input id="kmSIx" type="number" min="0" step="0.01"></label>
+        <label>Consommation (L/100 km)<input id="kmSConso" type="number" min="0" step="0.1"></label>
+        <label>Prix du gasoil (DH/L)<input id="kmSPrix" type="number" min="0" step="0.01"></label>
+      </div>
+      <span class="meta">Un nouvel indice s’applique aux trajets ajoutés ensuite. La consommation et le prix servent seulement à estimer le gasoil.</span>
+      <div class="km-acts"><button class="btn pri" type="submit">Enregistrer les réglages</button>
+        <button class="btn" type="button" id="kmImp">Importer un ancien fichier NDF (.xlsx)</button><span class="note" id="kmSMsg" role="status"></span></div>
+      <span class="meta" id="kmHistN"></span>
+      <input type="file" id="kmImpIn" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></form>
+    </details>
+  </div>
+</section>
 <section class="gut adm" id="adminView" hidden>
   <div class="in">
     <div class="adm-head hero"><h2>Administration</h2><p class="meta">Qui entre dans Valtera, avec quel rôle et jusqu’à quand. Les règles sont appliquées par le serveur, pas seulement par l’écran.</p></div>
@@ -517,7 +611,7 @@
 <script src="vendor/firebase/firebase-app-compat.js"></script>
 <script src="vendor/firebase/firebase-auth-compat.js"></script>
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="config.js?v=20261203232100"></script>
-<script src="app.js?v=20261203232100"></script>
+<script src="config.js?v=20261204001220"></script>
+<script src="app.js?v=20261204001220"></script>
 </body>
 </html>
