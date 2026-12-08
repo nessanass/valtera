@@ -2576,7 +2576,7 @@ function priceSmart(k,raw){const r=priceIn(raw);if(!r)return false;const ret=ret
 
 /* ===================== kilométrage : note de frais kilométrique (propriétaire seulement) ===================== */
 /* Données : km_trajets, km_pleins, km_carte, km_config/settings, km_config/history — règles Firestore : propriétaire seulement. */
-const KM_DEF={nom:"",cv:6,indice:1.5,conso:6.5,prix:15.9};
+const KM_DEF={nom:"",cv:6,indice:1.4,conso:6.5,prix:15.9};
 const KM_MFR=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 const kmP2=n=>String(n).padStart(2,"0");
 const kmToday=()=>{const d=new Date();return d.getFullYear()+"-"+kmP2(d.getMonth()+1)+"-"+kmP2(d.getDate())};
@@ -2617,17 +2617,17 @@ function kmSugg(){const k=kmKey($("#kmDesc").value),h=k&&KM.idx.get(k);
 function kmOdo(km){const s=String(Math.max(0,Math.round(km))).padStart(6,"0").slice(-7);$("#kmOdo").innerHTML=[...s].map((d,i)=>'<span'+(i===s.length-1?' class="u"':"")+">"+d+"</span>").join("")}
 /* l’appli peut rester ouverte plusieurs jours : les dates du jour des formulaires suivent */
 function kmDayCheck(){const t=kmToday(),o=KM.day;if(o===t)return;KM.day=t;
-  ["#kmDate","#kmPDate","#kmRDate","#kmADate","#kmODate"].forEach(s=>{const i=$(s);if(i&&(!i.value||i.value===o)&&!(s==="#kmDate"&&KM.edit))i.value=t});
+  ["#kmDate","#kmPDate","#kmRDate","#kmODate"].forEach(s=>{const i=$(s);if(i&&(!i.value||i.value===o)&&!(s==="#kmDate"&&KM.edit))i.value=t});
   if(KM.cur===o.slice(0,7))KM.cur=t.slice(0,7)}
 /* carte gasoil : tout l’historique, quel que soit l’ordre des dates (recharge, pleins, retraits) */
 function kmCardSum(){
-  const cs=KM.cart.filter(c=>kmKind(c)==="rech").sort(kmByD),ads=KM.cart.filter(c=>c.kind==="add").sort(kmByD),outs=KM.cart.filter(c=>c.kind==="out").sort(kmByD),cardP=KM.pleins.filter(p=>p.card!==false);
+  const cs=KM.cart.filter(c=>kmKind(c)==="rech").sort(kmByD),outs=KM.cart.filter(c=>c.kind==="out").sort(kmByD),cardP=KM.pleins.filter(p=>p.card!==false);
   const sum=(a,f)=>kmR2(a.reduce((s,x)=>s+(+f(x)||0),0));
-  const tr=sum(cs,c=>c.dh),ta=sum(ads,c=>c.dh),tc=kmR2(tr+ta),tp=sum(cardP,p=>p.dh),to=sum(outs,c=>c.dh),km=KM.trips.reduce((s,t)=>s+(+t.km||0),0),ndf=sum(KM.trips,kmAmt),part=kmR2(ndf-tp),rest=kmR2(part-to);
-  return{cs,ads,outs,cardP,tr,ta,tc,tp,to,km,ndf,part,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
+  const tr=sum(cs,c=>c.dh),tc=tr,tp=sum(cardP,p=>p.dh),to=sum(outs,c=>c.dh),km=KM.trips.reduce((s,t)=>s+(+t.km||0),0),ndf=sum(KM.trips,kmAmt),part=kmR2(ndf-tp),rest=kmR2(part-to);
+  return{cs,outs,cardP,tr,tc,tp,to,km,ndf,part,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
 function kmGain(){const S=KM.S;return{ix:+S.indice||0,gas:kmR2((+S.conso||0)/100*(+S.prix||0)),net:kmR2((+S.indice||0)-(+S.conso||0)/100*(+S.prix||0))}}
 function kmAdvKm(dh){const g=kmGain();return g.net>0.009?Math.ceil(dh/g.net-1e-9):0}
-const kmKind=c=>c.kind==="out"?"out":c.kind==="add"?"add":"rech";
+const kmKind=c=>c.kind==="out"?"out":"rech";
 function kmRestTx(C){return C.rest>0.004?"Reste à retirer : "+kmDH(C.rest):C.rest<-0.004?"Avance à couvrir : "+kmDH(-C.rest)+(C.advKm?" ≈ "+kmKm(C.advKm)+" à faire":""):C.to>0?"Part entièrement retirée":"Aucun retrait pour l’instant"}
 function kmAdvTx(C){const g=kmGain();
   return "Tu as retiré "+esc(kmDH(-C.rest))+" de plus que ta part. "+(C.advKm?"Chaque km te rapporte environ "+esc(kmF2(g.net))+" DH (indice "+esc(kmF2(g.ix))+" − gasoil ≈ "+esc(kmF2(g.gas))+" DH/km, d’après la consommation et le prix des réglages) : il reste environ <b>"+kmKm(C.advKm)+"</b> à faire pour couvrir cette avance."
@@ -2648,19 +2648,17 @@ function renderKm(){if(!$("#kmView"))return;kmDayCheck();
     :'<div class="km-empty">Aucun trajet en '+esc(kmMonth(cur))+'. Ajoute le premier avec le formulaire.</div>';
   kmRenderMv(pl);
   kmRenderIx(list);kmRenderCard()}
-function kmRenderIx(list){const S=KM.S,px=+S.prix||0,ci=+S.indice||0,H=Math.ceil(px-1e-9),opts=[...new Set([(H-1)/10,H/10])].filter(v=>v>0);
+function kmRenderIx(list){const S=KM.S,px=+S.prix||0,ci=+S.indice||0;
   if(document.activeElement!==$("#kmIpxIn"))$("#kmIpxIn").value=px||"";if(document.activeElement!==$("#kmIxIn"))$("#kmIxIn").value=ci||"";$("#kmIraw").textContent=kmF2(px/10);
   const off=list.filter(t=>Math.abs((+t.indice||0)-ci)>1e-9).length;
-  $("#kmIxB").innerHTML=opts.map(v=>'<button type="button" class="btn ixo'+(Math.abs(v-ci)<1e-9?" on":"")+'" data-v="'+v+'">Indice '+kmF2(v)+"</button>").join("")
-    +(off?'<button type="button" class="btn ixa" id="kmIxApply">Appliquer '+kmF2(ci)+" aux "+off+" trajet(s) de "+esc(kmMonth(KM.cur))+"</button>":"")}
+  $("#kmIxB").innerHTML=(off?'<button type="button" class="btn ixa" id="kmIxApply">Appliquer '+kmF2(ci)+" aux "+off+" trajet(s) de "+esc(kmMonth(KM.cur))+"</button>":"")}
 function kmRenderCard(){
-  const C=kmCardSum(),{cs,ads,outs,tr:tR,ta,tc,tp,to}=C,ci=+KM.S.indice||1;
-  $("#kmBal").textContent=cs.length||ads.length?kmDH(C.bal):"—";
-  $("#kmKSub").innerHTML=[["Recharges ("+cs.length+")",kmDH(tR,"+ ")],["Compléments ("+ads.length+")",kmDH(ta,"+ ")],["Gasoil payé avec la carte",kmDH(tp,"− ")],["Retraits ("+outs.length+")",kmDH(to,"− ")]].map(r=>"<div><span>"+esc(r[0])+"</span><b>"+esc(r[1])+"</b></div>").join("");
+  const C=kmCardSum(),{cs,outs,tr:tR,tp,to}=C,ci=+KM.S.indice||1;
+  $("#kmBal").textContent=cs.length?kmDH(C.bal):"—";
+  $("#kmKSub").innerHTML=[["Recharges ("+cs.length+")",kmDH(tR,"+ ")],["Gasoil payé avec la carte",kmDH(tp,"− ")],["Retraits ("+outs.length+")",kmDH(to,"− ")]].map(r=>"<div><span>"+esc(r[0])+"</span><b>"+esc(r[1])+"</b></div>").join("");
   const last=cs[cs.length-1];let h="";
-  if(last){const li=+last.indice||ci,adl=ads.filter(c=>c.date>=last.date),tot=kmR2((+last.dh||0)+adl.reduce((s,c)=>s+(+c.dh||0),0)),target=Math.round(tot/li),tr=KM.trips.filter(t=>t.date>=last.date),km=tr.reduce((s,t)=>s+(+t.km||0),0),ndf=kmR2(tr.reduce((s,t)=>s+kmAmt(t),0)),pct=target?Math.min(100,km/target*100):0,left=target-km;
+  if(last){const li=+last.indice||ci,tot=kmR2(+last.dh||0),target=Math.round(tot/li),tr=KM.trips.filter(t=>t.date>=last.date),km=tr.reduce((s,t)=>s+(+t.km||0),0),ndf=kmR2(tr.reduce((s,t)=>s+kmAmt(t),0)),pct=target?Math.min(100,km/target*100):0,left=target-km;
     h+='<div class="kl"><span>Recharge du '+esc(kmD(last.date))+'</span><b>'+esc(kmDH(last.dh))+'</b></div>'
-    +(adl.length?'<div class="kl"><span>+ '+adl.length+' complément'+(adl.length>1?"s":"")+' depuis</span><b>'+esc(kmDH(tot-(+last.dh||0),"+ "))+'</b></div><div class="kl"><span>Total à couvrir</span><b>'+esc(kmDH(tot))+'</b></div>':"")
     +'<div class="kl"><span>Équivaut, à l’indice '+esc(kmF2(li))+'</span><b>'+kmKm(target)+'</b></div>'
     +'<div class="km-bar" role="img" aria-label="'+Math.round(pct)+' %"><i style="width:'+pct.toFixed(1)+'%"></i></div>'
     +'<div class="kl"><span>Parcouru depuis la recharge</span><b>'+kmKm(km)+" = "+esc(kmDH(ndf))+'</b></div>'
@@ -2678,12 +2676,12 @@ function kmRenderCard(){
   KM.rest=Math.max(0,C.rest);$("#kmWHint").textContent=KM.rest>0?"« J’ai retiré ma part » sans montant enregistre le reste à retirer ("+kmDH(KM.rest)+").":""}
 
 /* ---------- mouvements : recharges, compléments, pleins, retraits — chacun dans sa case ---------- */
-const KM_MV={rech:{f:"#kmRF",l:"#kmLR",t:"#kmTR",a:"#kmAR",sg:"+ ",none:"Aucune recharge",n:"recharge"},add:{f:"#kmAF",l:"#kmLA",t:"#kmTA",a:"#kmAA",sg:"+ ",none:"Aucun complément",n:"complément"},
+const KM_MV={rech:{f:"#kmRF",l:"#kmLR",t:"#kmTR",a:"#kmAR",sg:"+ ",none:"Aucune recharge",n:"recharge"},
   out:{f:"#kmOF",l:"#kmLO",t:"#kmTO",a:"#kmAO",sg:"− ",none:"Aucun retrait",n:"retrait"},pl:{f:"#kmPF",l:"#kmPTbl",t:"#kmTP",a:"#kmAP",sg:"",none:"Aucun plein",n:"plein"}};
 function kmRenderMv(pl){const cur=KM.cur,mn=kmMonth(cur);$("#kmMvM").textContent=mn;
-  const btn=(k,id)=>'<div class="km-ra">'+(k==="rech"?'<button type="button" class="btn sm mvk" data-to="add">→ Complément</button>':k==="add"?'<button type="button" class="btn sm mvk" data-to="rech">→ Recharge</button>':"")+'<button type="button" class="btn sm ed">Modifier</button><button type="button" class="btn sm kdel">Supprimer</button></div>';
+  const btn=(k,id)=>'<div class="km-ra">'+'<button type="button" class="btn sm ed">Modifier</button><button type="button" class="btn sm kdel">Supprimer</button></div>';
   const foot=(k,all,mo)=>{const d=KM_MV[k],ta=kmR2(all.reduce((s,x)=>s+(+x.dh||0),0));$(d.a).textContent=all.length>mo.length?"Depuis le début : "+all.length+" "+d.n+(all.length>1?"s":"")+" · "+kmDH(ta,d.sg):""};
-  for(const k of["rech","add","out"]){const d=KM_MV[k],all=KM.cart.filter(c=>kmKind(c)===k).sort(kmByD),mo=all.filter(c=>(c.date||"").startsWith(cur));
+  for(const k of["rech","out"]){const d=KM_MV[k],all=KM.cart.filter(c=>kmKind(c)===k).sort(kmByD),mo=all.filter(c=>(c.date||"").startsWith(cur));
     $(d.t).textContent=kmDH(mo.reduce((s,c)=>s+(+c.dh||0),0),mo.length?d.sg:"");
     $(d.l).innerHTML=mo.length?mo.slice().reverse().map(c=>'<div class="km-mr" data-kid="'+esc(c.id)+'" data-k="'+k+'"><span class="dt">'+esc(kmD(c.date))+'</span><b>'+esc(kmDH(c.dh,d.sg))+'</b>'+btn(k)+'</div>').join(""):'<div class="km-me">'+d.none+" en "+esc(mn)+".</div>";foot(k,all,mo)}
   const all=KM.pleins.slice().sort(kmByD),d=KM_MV.pl;$(d.t).textContent=kmDH(pl.reduce((s,p)=>s+(+p.dh||0),0));
@@ -2782,7 +2780,7 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
 /* ---------- événements ---------- */
 (function(){if(!$("#kmView"))return;
   $("#kmPrev").onclick=()=>{KM.cur=kmShift(KM.cur,-1);renderKm()};$("#kmNext").onclick=()=>{KM.cur=kmShift(KM.cur,1);renderKm()};
-  ["#kmDate","#kmPDate","#kmRDate","#kmADate","#kmODate"].forEach(s=>$(s).value=kmToday());
+  ["#kmDate","#kmPDate","#kmRDate","#kmODate"].forEach(s=>$(s).value=kmToday());
   const calc=()=>{const a=+$("#kmK0").value,b=+$("#kmK1").value;if(a>0&&b>a){$("#kmKm").value=b-a;kmSugg()}};$("#kmK0").oninput=calc;$("#kmK1").oninput=calc;
   $("#kmDesc").oninput=kmSugg;$("#kmKm").oninput=kmSugg;$("#kmRefs").onblur=()=>{$("#kmRefs").value=kmRefs($("#kmRefs").value,$("#kmDate").value)};
   $("#kmSuggBtn").onclick=()=>{$("#kmKm").value=$("#kmSuggBtn").dataset.km;kmSugg();$("#kmKm").focus()};
@@ -2802,7 +2800,6 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
     const b=e.target.closest(".kdel");if(!b||!kmSure(b))return;try{await kmDel("km_trajets",t.id)}catch(err){toast(errMsg(err,"Échec de la suppression."))}};
   /* indice */
   $("#kmIxB").onclick=async e=>{const b=e.target.closest("button");if(!b||KM.busy)return;const m=$("#kmIxMsg");
-    if(b.classList.contains("ixo")){await setIx(b.dataset.v);return}
     if(b.id!=="kmIxApply")return;const ci=+KM.S.indice,todo=KM.trips.filter(t=>t.month===KM.cur&&Math.abs((+t.indice||0)-ci)>1e-9);KM.busy=true;m.textContent="Mise à jour…";
     try{for(const t of todo){const{id,...o}=t;await kmPut("km_trajets",id,{...o,indice:ci})}m.textContent=todo.length+" trajet(s) passé(s) à l’indice "+kmF2(ci)+"."}catch(err){m.textContent=errMsg(err)}KM.busy=false};
   const setIx=async v=>{const m=$("#kmIxMsg");v=kmR2(+String(v).replace(",","."));if(!(v>0)){m.textContent="Indique un indice valide, par exemple 1,55.";return}
@@ -2817,7 +2814,7 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
     const ed=KM.mv&&KM.mv.k==="pl"&&KM.mv.id?KM.pleins.find(p=>p.id===KM.mv.id):null,newest=KM.pleins.reduce((a,p)=>p.date>a?p.date:a,"");
     try{await kmPut("km_pleins",ed?ed.id:null,{date,month:date.slice(0,7),dh,prix:px||null,l:l||null,card:$("#kmPCard").checked,ts:ed?ed.ts||Date.now():Date.now()});
       m.textContent=(ed?"Plein modifié : ":"Plein ajouté : ")+kmDH(dh)+(l?" · "+kmF2(l)+" L":"");kmFormEdit("pl",null);KM.cur=date.slice(0,7);renderKm();
-      if(!ed&&px>0&&Math.abs(px-(+KM.S.prix||0))>1e-9&&date>=newest){await kmSaveS({...KM.S,prix:px});m.textContent+=" · nouveau prix du litre : "+kmF2(px)+" DH, choisis l’indice plus bas."}}
+      if(!ed&&px>0&&Math.abs(px-(+KM.S.prix||0))>1e-9&&date>=newest){await kmSaveS({...KM.S,prix:px});m.textContent+=" · nouveau prix du litre : "+kmF2(px)+" DH."}}
     catch(err){m.textContent=errMsg(err)}};
   /* carte gasoil */
   $("#kmOutBox").onclick=()=>$(".km-card").scrollIntoView({behavior:"smooth",block:"start"});
@@ -2827,16 +2824,14 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
     if(k==="out"&&!ed&&!(dh>0))dh=kmR2(KM.rest);
     if(!date||!(dh>0)){m.textContent=k==="out"?"Rien à retirer pour l’instant : indique le montant retiré.":"Indique la date et le montant.";return}
     const before=k==="out"&&!ed?Math.max(0,kmCardSum().rest):0,adv=kmR2(dh-before);
-    const o=ed?{...ed,date,dh}:k==="out"?{date,dh,kind:"out",ts:Date.now()}:k==="add"?{date,dh,kind:"add",ts:Date.now()}:{date,dh,indice:+KM.S.indice||null,ts:Date.now()};delete o.id;
+    const o=ed?{...ed,date,dh}:k==="out"?{date,dh,kind:"out",ts:Date.now()}:{date,dh,indice:+KM.S.indice||null,ts:Date.now()};delete o.id;
     try{await kmPut("km_carte",ed?ed.id:null,o);kmFormEdit(k,null);KM.cur=date.slice(0,7);
-      m.textContent=ed?"Modifié : "+kmD(date)+" · "+kmDH(dh)+".":k==="out"?"Retrait enregistré : "+kmDH(dh)+(adv>0.004?" · dont "+kmDH(adv)+" d’avance"+(kmAdvKm(adv)?" ≈ "+kmKm(kmAdvKm(adv))+" à faire.":"."):"."):k==="add"?"Complément ajouté : "+kmDH(dh)+".":"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+".";renderKm()}
+      m.textContent=ed?"Modifié : "+kmD(date)+" · "+kmDH(dh)+".":k==="out"?"Retrait enregistré : "+kmDH(dh)+(adv>0.004?" · dont "+kmDH(adv)+" d’avance"+(kmAdvKm(adv)?" ≈ "+kmKm(kmAdvKm(adv))+" à faire.":"."):"."):"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+".";renderKm()}
     catch(err){m.textContent=errMsg(err)}};
-  for(const k of["rech","add","out"])$(KM_MV[k].f).onsubmit=e=>mvSave(k,e);
+  for(const k of["rech","out"])$(KM_MV[k].f).onsubmit=e=>mvSave(k,e);
   document.querySelectorAll(".km-mf [data-cancel]").forEach(b=>b.onclick=()=>{const k=Object.keys(KM_MV).find(x=>KM_MV[x].f==="#"+b.closest("form").id);kmFormEdit(k,null);b.closest(".km-box").querySelector(".note").textContent=""});
   $(".km-mv").onclick=async e=>{const r=e.target.closest(".km-mr");if(!r)return;const k=r.dataset.k,pl=k==="pl",id=pl?r.dataset.pid:r.dataset.kid,o=(pl?KM.pleins:KM.cart).find(x=>x.id===id);if(!o)return;
     if(e.target.closest(".ed")){kmFormEdit(k,o);return}
-    const mv=e.target.closest(".mvk");if(mv){const{id:_,kind,...rest}=o,n=mv.dataset.to==="add"?{...rest,kind:"add"}:{...rest,indice:rest.indice||+KM.S.indice||null};
-      try{await kmPut("km_carte",o.id,n);r.closest(".km-box").querySelector(".note").textContent=""}catch(err){toast(errMsg(err))}return}
     const b=e.target.closest(".kdel");if(!b||!kmSure(b))return;try{await kmDel(pl?"km_pleins":"km_carte",id);if(KM.mv&&KM.mv.id===id)kmFormEdit(k,null)}catch(err){toast(errMsg(err,"Échec de la suppression."))}};
   /* export, réglages, import */
   $("#kmXMonth").onclick=()=>kmExport(false);$("#kmXYear").onclick=()=>kmExport(true);
