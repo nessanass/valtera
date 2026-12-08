@@ -11,14 +11,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Valtera">
-<script src="boot.js?v=20261208181548"></script>
+<script src="boot.js?v=20261208184012"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="preload" href="vendor/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261208181548">
+<link rel="stylesheet" href="style.css?v=20261208184012">
 </head>
 <body>
 <section class="gate gut" id="gate" hidden>
@@ -182,38 +182,65 @@
     </div>
     <div class="panel km-card">
       <h3>Carte gasoil</h3>
-      <p class="meta">Chaque recharge est divisée par l’indice pour savoir combien de kilomètres elle couvre. La différence entre la NDF et le gasoil payé avec la carte est ta part ; ce que tu retires en plus est une avance, que les prochains kilomètres couvriront.</p>
+      <p class="meta">Solde de la carte = recharges + compléments − gasoil payé avec la carte − retraits. Ta part = NDF − gasoil payé avec la carte ; ce que tu retires en plus est une avance, que les prochains kilomètres couvriront.</p>
       <div class="km-kc">
-        <div class="km-plastic"><div class="t"><span class="chipc"></span><span>Carte gasoil</span></div><div><small>Solde de la carte</small><div class="km-bal" id="kmBal">0,00 DH</div></div><small id="kmKSub"></small></div>
+        <div class="km-plastic"><div class="t"><span class="chipc"></span><span>Carte gasoil</span></div><div><small>Solde de la carte</small><div class="km-bal" id="kmBal">0,00 DH</div></div><div class="km-rel" id="kmKSub"></div></div>
         <div class="km-cyc" id="kmCyc"></div>
       </div>
-      <form class="km-row" id="kmKF" autocomplete="off" novalidate>
-        <label>Date<input type="date" id="kmKDate"></label>
-        <label>Montant (DH)<input type="number" id="kmKDh" step="0.01" min="0" inputmode="decimal" placeholder="1500"></label>
-        <button class="btn pri" type="submit" id="kmKAdd">Ajouter une recharge</button>
-        <button class="btn" type="submit" id="kmKOut">J’ai retiré ma part</button>
-      </form>
-      <span class="meta" id="kmWHint"></span><span class="note" id="kmKMsg" role="status"></span>
-      <div id="kmKTbl"></div>
+      <p class="meta km-mvh">Mouvements de <b id="kmMvM">…</b> : chaque mouvement a sa case (le mois se change en haut).</p>
+      <div class="km-mv">
+        <section class="km-box rc">
+          <div class="km-bh"><h4>Recharges</h4><b id="kmTR">0,00 DH</b></div>
+          <form class="km-mf" id="kmRF" autocomplete="off" novalidate>
+            <label>Date<input type="date" id="kmRDate"></label>
+            <label>Montant (DH)<input type="number" id="kmRDh" step="0.01" min="0" inputmode="decimal" placeholder="1500"></label>
+            <div class="km-fa"><button class="btn pri" type="submit">Ajouter la recharge</button><button class="btn" type="button" data-cancel hidden>Annuler</button></div>
+          </form>
+          <span class="note" role="status"></span>
+          <div class="km-ml" id="kmLR"></div><small class="km-all" id="kmAR"></small>
+        </section>
+        <section class="km-box ad">
+          <div class="km-bh"><h4>Compléments de recharge</h4><b id="kmTA">0,00 DH</b></div>
+          <form class="km-mf" id="kmAF" autocomplete="off" novalidate>
+            <label>Date<input type="date" id="kmADate"></label>
+            <label>Montant (DH)<input type="number" id="kmADh" step="0.01" min="0" inputmode="decimal" placeholder="450"></label>
+            <div class="km-fa"><button class="btn pri" type="submit">Ajouter le complément</button><button class="btn" type="button" data-cancel hidden>Annuler</button></div>
+          </form>
+          <span class="note" role="status"></span>
+          <div class="km-ml" id="kmLA"></div><small class="km-all" id="kmAA"></small>
+        </section>
+        <section class="km-box pl">
+          <div class="km-bh"><h4>Pleins de gasoil</h4><b id="kmTP">0,00 DH</b></div>
+          <form class="km-mf" id="kmPF" autocomplete="off" novalidate>
+            <label>Date<input type="date" id="kmPDate"></label>
+            <label>Montant payé (DH)<input type="number" id="kmPDh" step="0.01" min="0" inputmode="decimal" placeholder="450"></label>
+            <label>Prix du litre (DH/L)<input type="number" id="kmPPx" step="0.01" min="0" inputmode="decimal"></label>
+            <label>Litres (calculés)<input type="number" id="kmPL" step="0.01" min="0" inputmode="decimal"></label>
+            <label class="chk"><input type="checkbox" id="kmPCard" checked> Payé avec la carte</label>
+            <div class="km-fa"><button class="btn pri" type="submit">Ajouter le plein</button><button class="btn" type="button" data-cancel hidden>Annuler</button></div>
+          </form>
+          <span class="note" role="status"></span>
+          <div class="km-ml" id="kmPTbl"></div><small class="km-all" id="kmAP"></small>
+        </section>
+        <section class="km-box ot">
+          <div class="km-bh"><h4>Retraits de ma part</h4><b id="kmTO">0,00 DH</b></div>
+          <form class="km-mf" id="kmOF" autocomplete="off" novalidate>
+            <label>Date<input type="date" id="kmODate"></label>
+            <label>Montant (DH)<input type="number" id="kmODh" step="0.01" min="0" inputmode="decimal" placeholder="vide = le reste"></label>
+            <div class="km-fa"><button class="btn pri" type="submit">J’ai retiré ma part</button><button class="btn" type="button" data-cancel hidden>Annuler</button></div>
+          </form>
+          <span class="meta" id="kmWHint"></span>
+          <span class="note" role="status"></span>
+          <div class="km-ml" id="kmLO"></div><small class="km-all" id="kmAO"></small>
+        </section>
+      </div>
     </div>
     <div class="panel">
-      <h3>Gasoil et indice</h3>
-      <p class="meta">Indice = prix du litre ÷ 10. Tu choisis d’arrondir vers le haut ou vers le bas, ou tu tapes toi-même l’indice que tu veux.</p>
+      <h3>Prix du gasoil et indice</h3>
+      <p class="meta">Indice = prix du litre ÷ 10. Tu choisis d’arrondir vers le haut ou vers le bas, ou tu tapes toi-même l’indice que tu veux. Le prix du litre se met aussi à jour avec chaque nouveau plein.</p>
       <div class="km-ixc"><label>Prix du litre (DH/L)<input type="number" id="kmIpxIn" step="0.01" min="0" inputmode="decimal"></label><span class="km-eq">÷ 10 =</span><div><span class="meta">Indice exact</span><strong id="kmIraw">1,59</strong></div><div class="km-ixb" id="kmIxB"></div>
         <label class="km-ixown">Ou ton propre indice (DH/km)<span><input type="number" id="kmIxIn" step="0.01" min="0" inputmode="decimal" placeholder="ex. 1,55"><button class="btn pri" type="button" id="kmIxSet">Appliquer</button></span></label></div>
       <span class="note" id="kmIxMsg" role="status"></span>
-      <h4>Pleins</h4>
-      <p class="meta">À chaque plein, le montant et le prix du litre : les litres se calculent. Sans plein saisi, le gasoil du mois est estimé avec la consommation des réglages.</p>
-      <form class="km-row km-row5" id="kmPF" autocomplete="off" novalidate>
-        <label>Date<input type="date" id="kmPDate"></label>
-        <label>Montant payé (DH)<input type="number" id="kmPDh" step="0.01" min="0" inputmode="decimal" placeholder="800"></label>
-        <label>Prix du litre (DH/L)<input type="number" id="kmPPx" step="0.01" min="0" inputmode="decimal"></label>
-        <label>Litres (calculés)<input type="number" id="kmPL" step="0.01" min="0" inputmode="decimal"></label>
-        <label class="chk"><input type="checkbox" id="kmPCard" checked> Payé avec la carte</label>
-        <button class="btn pri" type="submit">Ajouter le plein</button>
-      </form>
-      <span class="note" id="kmPMsg" role="status"></span>
-      <div id="kmPTbl"></div>
     </div>
     <div class="panel">
       <h3>Excel pour la société</h3>
@@ -612,7 +639,7 @@
 <script src="vendor/firebase/firebase-app-compat.js"></script>
 <script src="vendor/firebase/firebase-auth-compat.js"></script>
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="config.js?v=20261208181548"></script>
-<script src="app.js?v=20261208181548"></script>
+<script src="config.js?v=20261208184012"></script>
+<script src="app.js?v=20261208184012"></script>
 </body>
 </html>
