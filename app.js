@@ -2099,7 +2099,7 @@ function ckSvg(plan,V,o){o=o||{};const S=p=>[V.tx+p[0]*V.s,V.ty+p[1]*V.s],F=v=>v
       if(hit){const tw=fs*.62*lab.length+14,th=fs+12;out.push('<rect data-ck="'+hit+'" x="'+F(T[0]-tw/2)+'" y="'+F(T[1]-th/2)+'" width="'+F(tw)+'" height="'+F(th)+'" rx="6" fill="#ffffff" fill-opacity="0" pointer-events="all"'+rot+' style="cursor:pointer"/>')}
       out.push('<text x="'+F(T[0])+'" y="'+F(T[1])+'"'+rot+' text-anchor="middle" dominant-baseline="middle" font-size="'+fs+'" font-weight="700" fill="'+dc+'" paint-order="stroke" stroke="'+halo+'" stroke-width="4" stroke-linejoin="round" class="ckdim" pointer-events="none">'+lab+'</text>')};
     WL.forEach(it=>{const cen=it.closed&&it.pts.length>2?ckCentroid(it.pts):null,half=(it.t==="wall"?(it.th||.2)/2*V.s:1)+3;maxHalf=Math.max(maxHalf,half);const shown=[],inner=[];
-      ckSegs(it).forEach(([a,b],i)=>{const Lw=Math.hypot(b[0]-a[0],b[1]-a[1]);if(Lw<.05||Lw*V.s<34)return;
+      ckSegs(it).forEach(([a,b],i)=>{const Lw=Math.hypot(b[0]-a[0],b[1]-a[1]);if(Lw<.05||Lw*V.s<34)return;if(it.nod&&it.nod.includes(ckSegKey(a,b)))return;
         const u=[(b[0]-a[0])/Lw,(b[1]-a[1])/Lw];let n=[-u[1],u[0]];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],ref=cen||pc;
         if(((ref[0]-m[0])*n[0]+(ref[1]-m[1])*n[1])>0)n=[-n[0],-n[1]];
         /* mur intérieur (une autre pièce de l'autre côté) : cote dans la pièce, seulement si elle n'est pas déjà lisible */
@@ -2115,8 +2115,8 @@ function ckSvg(plan,V,o){o=o||{};const S=p=>[V.tx+p[0]*V.s,V.ty+p[1]*V.s],F=v=>v
       shown.push({u:g.u,Lw:g.Lw,inner:true});dimLine(g.a,g.b,g.n,half+2,half+fs*1.15,ckM(g.Lw),o.hit?it.id+"|"+g.i:"")}));
     if(WL.length&&bx1>bx0){const segs=[];WL.forEach(it=>ckSegs(it).forEach(sg=>segs.push(sg)));const tol=.03,off2=maxHalf+fs*3.3;
       const coverW=segs.some(([a,b])=>Math.abs(a[1]-b[1])<tol&&Math.abs(Math.abs(a[0]-b[0])-(bx1-bx0))<tol),coverH=segs.some(([a,b])=>Math.abs(a[0]-b[0])<tol&&Math.abs(Math.abs(a[1]-b[1])-(by1-by0))<tol);
-      if(!coverW&&(bx1-bx0)*V.s>60)dimLine([bx0,by0],[bx1,by0],[0,-1],maxHalf+fs*2.2,off2,ckM(bx1-bx0),"");
-      if(!coverH&&(by1-by0)*V.s>60)dimLine([bx0,by0],[bx0,by1],[-1,0],maxHalf+fs*2.2,off2,ckM(by1-by0),"")}
+      if(!coverW&&(bx1-bx0)*V.s>60&&!(plan.nodT||[]).includes("w"))dimLine([bx0,by0],[bx1,by0],[0,-1],maxHalf+fs*2.2,off2,ckM(bx1-bx0),o.hit==="erase"?"T|w":"");
+      if(!coverH&&(by1-by0)*V.s>60&&!(plan.nodT||[]).includes("h"))dimLine([bx0,by0],[bx0,by1],[-1,0],maxHalf+fs*2.2,off2,ckM(by1-by0),o.hit==="erase"?"T|h":"")}
   }
   /* surfaces des pièces fermées */
   if(o.dims!==false)items.forEach(it=>{if(it.t!=="wall"||it.pts.length<3||!it.closed)return;const cen=ckCentroid(it.pts);
@@ -2182,7 +2182,7 @@ const CK_TOOLS=[["select","Sélection / déplacer",'<path d="M5 3l12 6-5 1.6L10 
   ["text","Texte",'<path d="M4 5h12M10 5v11"/>'],["erase","Gomme",'<path d="M3 15l7-7 5 5-4 4H7z"/><path d="M11 17h6"/>']];
 function ckIcon(p){return '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
 function ckView(){const st=$("#ckStage").getBoundingClientRect();return {W:Math.max(50,Math.round(st.width)),H:Math.max(50,Math.round(st.height)),s:CK.s,tx:CK.tx,ty:CK.ty}}
-function ckDraw(){if(!CK.plan)return;const V=ckView();const o={grid:CK.grid,dims:CK.dims,sel:CK.sel,bg:"#ffffff",hit:!CK.ro&&CK.tool==="select",brand:getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#1d6fe0"};
+function ckDraw(){if(!CK.plan)return;const V=ckView();const o={grid:CK.grid,dims:CK.dims,sel:CK.sel,bg:"#ffffff",hit:!CK.ro&&(CK.tool==="select"||CK.tool==="erase")?CK.tool:"",brand:getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#1d6fe0"};
   if((CK.tool==="wall"||CK.tool==="line")&&CK.cur&&CK.hov){const last=CK.cur.pts[CK.cur.pts.length-1];if(last)o.prev=[last,CK.hov.p]}
   if((CK.tool==="dim"||CK.tool==="rect")&&CK.ptA){o.pts=[CK.ptA];if(CK.hov&&CK.tool==="dim")o.prev=[CK.ptA,CK.hov.p];
     if(CK.hov&&CK.tool==="rect"){const a=CK.ptA,b=CK.hov.p;o.tmpRect=[a,b]}}
@@ -2279,14 +2279,14 @@ function ckPanel(){const P=$("#ckPanel");if(!P)return;let h="";const T=CK.tool;
   else if(T==="stair")h=ckHead("ESCALIER","Touche le plan pour le placer, puis règle sa taille et son sens.");
   else if(T==="dim")h=ckHead("COTE",CK.ptA?"Touche le second point.":"Touche le premier point : il s’aimante sur les angles des murs.");
   else if(T==="text")h=ckHead("TEXTE","Choisis ou écris le texte, puis touche le plan à l’endroit voulu.")+'<div class="ckrow"><label class="cklen grow"><span>Texte</span><input id="ckTxt" value="'+ckEsc(CK.txt)+'" autocomplete="off"></label></div><div class="ckrow ckchips">'+CK_ROOMS.map(r=>'<button type="button" class="ckchip'+(r===CK.txt?" on":"")+'" data-room="'+ckEsc(r)+'">'+ckEsc(r)+'</button>').join("")+'</div>';
-  else if(T==="erase")h=ckHead("GOMME","Touche un trait pour l’effacer : un seul segment à la fois (annulable). Pour supprimer une pièce entière : Sélection puis Supprimer.");
+  else if(T==="erase"){const nh=ckCotesHiddenN();h=ckHead("GOMME","Touche un trait pour l’effacer, ou une cote pour la masquer (le mur reste). Un seul élément à la fois, annulable. Pour supprimer une pièce entière : Sélection puis Supprimer.")+(nh?'<div class="ckrow"><button type="button" class="btn sm" id="ckCotesAll">Réafficher les cotes masquées ('+nh+')</button></div>':'')}
   else{const s=CK.sel&&ckFind(CK.sel.id);
     if(!s)h=ckHead("SÉLECTION","Touche un élément pour le modifier, ou une cote pour écrire sa longueur exacte. Glisse pour te déplacer, pince ou molette pour zoomer.");
     else if(s.t==="wall"||s.t==="line"){const sg=CK.sel.seg!=null?ckSegs(s)[CK.sel.seg]:null,L=sg?Math.hypot(sg[1][0]-sg[0][0],sg[1][1]-sg[0][1]):0;
       h=ckHead(s.t==="wall"?"MUR":"LIGNE",sg?"Segment de "+ckM(L)+" m : écris la nouvelle longueur, la suite du tracé suit.":CK.sel.v!=null?"Glisse le point pour le déplacer.":"Touche un segment pour changer sa longueur.",!!sg)+
         (ckIsRect(s)?(()=>{const wh=ckRectWH(s);return '<div class="ckfix"><b>Pièce '+ckM(wh[0])+' × '+ckM(wh[1])+' m = '+ckM(wh[0]*wh[1]).replace(/,00$/,"")+' m²</b>'+ckNum("ckRoomW","Largeur ↔ (m)",ckM(wh[0]),null,"sm")+ckNum("ckRoomH","Longueur ↕ (m)",ckM(wh[1]),null,"sm")+'<button type="button" class="btn sm pri" id="ckRoomGo">Appliquer</button></div>'})():'')+
         (s.t==="wall"&&s.closed&&!sg?ckRoomChips(s.id):'')+
-        (sg?'<div class="ckwork"><div class="ckcol"><div class="ckins">'+ckNum("ckSegL","Longueur (m)",ckM(L))+'</div>'+ckKp()+'</div><div class="ckcol"><button type="button" class="btn sm pri" id="ckSegGo">Appliquer</button></div></div>':'')+
+        (sg?'<div class="ckwork"><div class="ckcol"><div class="ckins">'+ckNum("ckSegL","Longueur (m)",ckM(L))+'</div>'+ckKp()+'</div><div class="ckcol"><button type="button" class="btn sm pri" id="ckSegGo">Appliquer</button><button type="button" class="btn sm" id="ckSegCote">'+(ckCoteHidden(s,CK.sel.seg)?"Afficher la cote":"Masquer la cote")+'</button></div></div>':'')+
         '<div class="ckrow">'+(s.t==="wall"?'<label class="cksel"><span>Épaisseur</span><select id="ckSelTh">'+CK_TH.map(v=>'<option value="'+v+'"'+(Math.abs(v-(s.th||.2))<1e-6?" selected":"")+'>'+ckM(v)+' m</option>').join("")+'</select></label>':'')+
         (s.pts.length>2?'<button type="button" class="btn sm" id="ckTogClose">'+(s.closed?"Ouvrir":"Fermer la pièce")+'</button>':'')+(s.closed?'':'<button type="button" class="btn sm" id="ckContinue">Continuer le tracé</button>')+'<button type="button" class="btn sm bad" id="ckDel">Supprimer</button></div>'}
     else if(s.t==="door"||s.t==="win"){const opts=s.t==="door"?[.7,.8,.9,1,1.2,1.4,1.6]:[.6,.8,1,1.2,1.5,2,2.4];
@@ -2296,6 +2296,7 @@ function ckPanel(){const P=$("#ckPanel");if(!P)return;let h="";const T=CK.tool;
     else if(s.t==="dim")h=ckHead("COTE",ckM(Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]))+" m")+'<div class="ckrow"><button type="button" class="btn sm" id="ckDo">Décaler la cote</button><button type="button" class="btn sm bad" id="ckDel">Supprimer</button></div>'}
   P.innerHTML=h;ckWirePanel()}
 function ckWirePanel(){const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+  on("ckCotesAll",()=>{ckPush();ckCotesShowAll();CK.dirty=true;ckDraft();toast("Cotes réaffichées.");ckPanel();ckDraw()});
   const ins=$$("#ckPanel .ckn");if(ins.length){if(!ins.some(x=>x.id===CK.kf))CK.kf=ins[0].id;ins.forEach(x=>{x.classList.toggle("act",x.id===CK.kf);x.addEventListener("focus",()=>{if(!CK_COARSE)try{x.select()}catch(e){}CK.kf=x.id;ins.forEach(y=>y.classList.toggle("act",y===x))})})}
   $$("#ckPanel .ckkp button").forEach(b=>{b.addEventListener("pointerdown",e=>e.preventDefault());b.onclick=()=>{const t=document.getElementById(CK.kf)||ins[0];if(!t)return;const k=b.dataset.k;if(t.dataset.fresh==="1"){t.dataset.fresh="";if(k!=="⌫")t.value=""}
     if(k==="⌫")t.value=t.value.slice(0,-1);else if(k===","){if(!/[.,]/.test(t.value))t.value+=(t.value?"":"0")+","}else t.value+=k;t.dispatchEvent(new Event("input",{bubbles:true}))}});
@@ -2319,6 +2320,7 @@ function ckWirePanel(){const on=(id,f)=>{const e=document.getElementById(id);if(
   const s=CK.sel&&ckFind(CK.sel.id);if(!s)return;
   on("ckRoomGo",()=>ckRoomApply(s,"ckRoomW","ckRoomH"));
   on("ckDel",()=>{ckPush();CK.plan.items=ckItems().filter(i=>i.id!==s.id&&i.wid!==s.id);CK.sel=null;ckPanel();ckDraw()});
+  on("ckSegCote",()=>{const hid=ckCoteHidden(s,CK.sel.seg);ckPush();ckCoteToggle(s,CK.sel.seg,!hid);toast(hid?"Cote réaffichée.":"Cote masquée.");ckPanel();ckDraw()});
   on("ckSegGo",()=>{const L=numIn($("#ckSegL").value);if(!(L>0))return;
     if(ckIsRect(s)){const sg=ckSegs(s)[CK.sel.seg],wh=ckRectWH(s);ckPush();if(Math.abs(sg[0][1]-sg[1][1])<1e-3)ckResizeRect(s,L,wh[1]);else ckResizeRect(s,wh[0],L);toast("Cote : "+ckM(L)+" m");ckPanel();ckDraw();ckFitIfOut();return}
     ckPush();const i=CK.sel.seg,p=s.pts,a=p[i],j=(i+1)%p.length,b=p[j],L0=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L0<1e-6)return;
@@ -2333,6 +2335,17 @@ function ckWirePanel(){const on=(id,f)=>{const e=document.getElementById(id);if(
   on("ckSrot",()=>{ckPush();s.r=((s.r||0)+90)%360;ckDraw()});
   const te=$("#ckTe");if(te)te.onchange=()=>{ckPush();s.s=te.value;ckDraw()};on("ckTs",()=>{ckPush();s.h=Math.max(.15,(s.h||.35)-.05);ckDraw()});on("ckTb",()=>{ckPush();s.h=Math.min(1.5,(s.h||.35)+.05);ckDraw()});
   on("ckDo",()=>{ckPush();s.o=((s.o||0)+.3)>1.8?-.9:(s.o||0)+.3;ckDraw()})}
+/* masquer une cote automatique sans toucher au mur (repris de Constat Pro, 08/12/2026) : it.nod = segments sans cote, CK.plan.nodT = cotes totales masquées ("w","h") */
+function ckSegKey(a,b){const k=p=>Math.round(p[0]*1000)+","+Math.round(p[1]*1000);return [k(a),k(b)].sort().join("|")}
+function ckCoteHidden(it,i){const sg=ckSegs(it)[i];return !!(sg&&it.nod&&it.nod.includes(ckSegKey(sg[0],sg[1])))}
+function ckCoteToggle(it,i,hide){const sg=ckSegs(it)[i];if(!sg)return;const cur=new Set(ckSegs(it).map(g=>ckSegKey(g[0],g[1]))),k=ckSegKey(sg[0],sg[1]);
+  const S=new Set((it.nod||[]).filter(x=>cur.has(x)));if(hide)S.add(k);else S.delete(k);if(S.size)it.nod=[...S];else delete it.nod}
+function ckCotesHiddenN(){let n=(CK.plan.nodT||[]).length;ckItems().forEach(it=>{if(it.nod&&(it.t==="wall"||it.t==="line"))ckSegs(it).forEach(g=>{if(it.nod.includes(ckSegKey(g[0],g[1])))n++})});return n}
+function ckCotesShowAll(){ckItems().forEach(it=>{delete it.nod});delete CK.plan.nodT}
+function ckCoteHide(code){const [id,sg]=code.split("|");
+  if(id==="T"){CK.plan.nodT=[...new Set([...(CK.plan.nodT||[]),sg])];CK.dirty=true;ckDraft();toast("Cote totale masquée : « Réafficher les cotes masquées » pour la remettre.")}
+  else{const it=ckFind(id);if(!it)return;ckPush();ckCoteToggle(it,+sg,true);toast("Cote masquée : Annuler pour la remettre.")}
+  ckPanel();ckDraw()}
 function ckEraseSeg(it,si){const p=it.pts,n=p.length,items=ckItems(),idx=items.indexOf(it);if(idx<0)return;let parts;
   if(it.closed&&n>2){const pts=[],map={};for(let k=1;k<=n;k++)pts.push(p[(si+k)%n]);for(let j=0;j<n-1;j++)map[(si+1+j)%n]=j;parts=[{pts,map}]}
   else{const ma={},mb={};for(let j=0;j<si;j++)ma[j]=j;for(let j=si+1;j<n-1;j++)mb[j]=j-si-1;parts=[{pts:p.slice(0,si+1),map:ma},{pts:p.slice(si+1),map:mb}]}
@@ -2359,7 +2372,7 @@ function ckPlaceOpening(w){let best=null;ckItems().forEach(it=>{if(it.t!=="wall"
   $$("#ckTools button").forEach(b=>b.classList.toggle("on",b.dataset.tool==="select"));ckPanel();ckDraw()}
 /* ---------- gestes ---------- */
 function ckDown(e){if(e.target.closest&&e.target.closest(".ckzoom"))return;
-  const dh=e.target.closest&&e.target.closest("[data-ck]");if(dh&&!CK.ro&&CK.tool==="select"&&CK.ptrs.size===0){e.preventDefault();
+  const dh=e.target.closest&&e.target.closest("[data-ck]");if(dh&&!CK.ro&&CK.tool==="erase"&&CK.ptrs.size===0){e.preventDefault();ckCoteHide(dh.getAttribute("data-ck"));return}if(dh&&!CK.ro&&CK.tool==="select"&&CK.ptrs.size===0){e.preventDefault();
     const [id,sg]=dh.getAttribute("data-ck").split("|");ckEndWall();CK.tool="select";$$("#ckTools button").forEach(b=>b.classList.toggle("on",b.dataset.tool==="select"));
     CK.sel={id,seg:+sg};CK.kf="ckSegL";ckPanel();ckDraw();const l=$("#ckSegL");if(l){l.dataset.fresh="1";if(!CK_COARSE){l.focus();l.select()}}return}const st=$("#ckStage");st.setPointerCapture?.(e.pointerId);CK.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(CK.ptrs.size===2){const [a,b]=[...CK.ptrs.values()];CK.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};CK.drag=null;return}
