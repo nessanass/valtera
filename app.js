@@ -2580,9 +2580,10 @@ const KM_DEF={nom:"",cv:6,indice:1.5,conso:6.5,prix:15.9};
 const KM_MFR=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 const kmP2=n=>String(n).padStart(2,"0");
 const kmToday=()=>{const d=new Date();return d.getFullYear()+"-"+kmP2(d.getMonth()+1)+"-"+kmP2(d.getDate())};
-const KM={S:{...KM_DEF},trips:[],pleins:[],cart:[],hist:[],unsubs:[],edit:null,busy:false,lMan:false,rest:0,out:false,idx:new Map(),chips:[],cur:kmToday().slice(0,7)};
+const KM={S:{...KM_DEF},trips:[],pleins:[],cart:[],hist:[],unsubs:[],edit:null,busy:false,lMan:false,rest:0,out:false,idx:new Map(),chips:[],cur:kmToday().slice(0,7),day:kmToday()};
 const kmR2=x=>Math.round(x*100)/100;
 const kmDH=(n,sg="")=>sg+(+n||0).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})+" DH";
+const kmSg=n=>(n<-0.004?"− ":"")+kmDH(Math.abs(n));
 const kmF2=n=>(+n||0).toFixed(2).replace(".",",");
 const kmKm=n=>Math.round(+n||0).toLocaleString("fr-FR")+" km";
 const kmD=s=>{const p=String(s||"").split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:""};
@@ -2614,7 +2615,23 @@ function kmSugg(){const k=kmKey($("#kmDesc").value),h=k&&KM.idx.get(k);
 
 /* ---------- rendu ---------- */
 function kmOdo(km){const s=String(Math.max(0,Math.round(km))).padStart(6,"0").slice(-7);$("#kmOdo").innerHTML=[...s].map((d,i)=>'<span'+(i===s.length-1?' class="u"':"")+">"+d+"</span>").join("")}
-function renderKm(){if(!$("#kmView"))return;
+/* l’appli peut rester ouverte plusieurs jours : les dates du jour des formulaires suivent */
+function kmDayCheck(){const t=kmToday(),o=KM.day;if(o===t)return;KM.day=t;
+  ["#kmDate","#kmPDate","#kmKDate"].forEach(s=>{const i=$(s);if(i&&(!i.value||i.value===o)&&!(s==="#kmDate"&&KM.edit))i.value=t});
+  if(KM.cur===o.slice(0,7))KM.cur=t.slice(0,7)}
+/* carte gasoil : tout l’historique, quel que soit l’ordre des dates (recharge, pleins, retraits) */
+function kmCardSum(){
+  const cs=KM.cart.filter(c=>c.kind!=="out").sort(kmByD),outs=KM.cart.filter(c=>c.kind==="out").sort(kmByD),cardP=KM.pleins.filter(p=>p.card!==false);
+  const sum=(a,f)=>kmR2(a.reduce((s,x)=>s+(+f(x)||0),0));
+  const tc=sum(cs,c=>c.dh),tp=sum(cardP,p=>p.dh),to=sum(outs,c=>c.dh),km=KM.trips.reduce((s,t)=>s+(+t.km||0),0),ndf=sum(KM.trips,kmAmt),part=kmR2(ndf-tp),rest=kmR2(part-to);
+  return{cs,outs,cardP,tc,tp,to,km,ndf,part,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
+function kmGain(){const S=KM.S;return{ix:+S.indice||0,gas:kmR2((+S.conso||0)/100*(+S.prix||0)),net:kmR2((+S.indice||0)-(+S.conso||0)/100*(+S.prix||0))}}
+function kmAdvKm(dh){const g=kmGain();return g.net>0.009?Math.ceil(dh/g.net-1e-9):0}
+function kmRestTx(C){return C.rest>0.004?"Reste à retirer : "+kmDH(C.rest):C.rest<-0.004?"Avance à couvrir : "+kmDH(-C.rest)+(C.advKm?" ≈ "+kmKm(C.advKm)+" à faire":""):C.to>0?"Part entièrement retirée":"Aucun retrait pour l’instant"}
+function kmAdvTx(C){const g=kmGain();
+  return "Tu as retiré "+esc(kmDH(-C.rest))+" de plus que ta part. "+(C.advKm?"Chaque km te rapporte environ "+esc(kmF2(g.net))+" DH (indice "+esc(kmF2(g.ix))+" − gasoil ≈ "+esc(kmF2(g.gas))+" DH/km, d’après la consommation et le prix des réglages) : il reste environ <b>"+kmKm(C.advKm)+"</b> à faire pour couvrir cette avance."
+    :"Avec la consommation et le prix des réglages, le gasoil coûte autant que l’indice : les km ne couvriront pas cette avance.")}
+function renderKm(){if(!$("#kmView"))return;kmDayCheck();
   const cur=KM.cur,S=KM.S;
   const list=KM.trips.filter(t=>t.month===cur).sort(kmByD),pl=KM.pleins.filter(p=>p.month===cur).sort(kmByD);
   const km=list.reduce((s,t)=>s+(+t.km||0),0),remb=kmR2(list.reduce((s,t)=>s+kmAmt(t),0));
@@ -2622,7 +2639,9 @@ function renderKm(){if(!$("#kmView"))return;
   $("#kmMonth").textContent=kmMonth(cur);$("#kmMName").textContent=kmMonth(cur);$("#kmDays").textContent=new Set(list.map(t=>t.date)).size;
   kmOdo(km);$("#kmRemb").textContent=kmDH(remb);$("#kmGas").textContent=kmDH(gas);$("#kmNet").textContent=kmDH(net);$("#kmNetBox").classList.toggle("neg",net<0);
   $("#kmGLab").textContent=real>0?"Gasoil payé ce mois":"Gasoil (estimation)";
-  $("#kmGNote").textContent=real>0?pl.length+" plein(s) ce mois":(km?km+" km × "+String(S.conso).replace(".",",")+" L/100 × "+kmF2(S.prix)+" DH/L":"");
+  $("#kmGNote").textContent=real>0?pl.length+" plein(s) ce mois":(km?kmKm(km)+" × "+String(S.conso).replace(".",",")+" L/100 × "+kmF2(S.prix)+" DH/L":"");
+  const C=kmCardSum();$("#kmOutF").textContent=kmDH(C.to);$("#kmOutBox").classList.toggle("adv",C.rest<-0.004);
+  $("#kmOutN").textContent=(C.lastOut?"Dernier retrait le "+kmD(C.lastOut.date)+" · ":"")+kmRestTx(C);
   $("#kmIx").textContent=kmF2(S.indice);$("#kmGx").textContent=kmF2(S.prix);$("#kmNom").textContent=S.nom||ME.name||"";
   $("#kmTbl").innerHTML=list.length?'<table class="km-t"><thead><tr><th>Date</th><th>Descriptif</th><th class="n">Km</th><th class="n">Montant</th><th>Dossier</th><th></th></tr></thead><tbody>'+list.map(t=>'<tr data-id="'+esc(t.id)+'"><td class="dt" data-l="Date">'+esc(kmD(t.date))+'</td><td data-l="Descriptif">'+esc(t.desc)+'</td><td class="n" data-l="Km">'+esc(t.km)+'</td><td class="n" data-l="Montant">'+esc(kmDH(kmAmt(t)))+'</td><td class="mut" data-l="Dossier">'+esc(t.refs||"")+'</td><td data-l=""><div class="km-ra"><button type="button" class="btn sm ed">Modifier</button><button type="button" class="btn sm dl">Supprimer</button></div></td></tr>').join("")+'</tbody><tfoot><tr><td data-l="">Total</td><td></td><td class="n" data-l="Km">'+km+'</td><td class="n" data-l="Montant">'+esc(kmDH(remb))+'</td><td></td><td></td></tr></tfoot></table>'
     :'<div class="km-empty">Aucun trajet en '+esc(kmMonth(cur))+'. Ajoute le premier avec le formulaire.</div>';
@@ -2634,27 +2653,28 @@ function kmRenderIx(list){const S=KM.S,px=+S.prix||0,ci=+S.indice||0,H=Math.ceil
   $("#kmIxB").innerHTML=opts.map(v=>'<button type="button" class="btn ixo'+(Math.abs(v-ci)<1e-9?" on":"")+'" data-v="'+v+'">Indice '+kmF2(v)+"</button>").join("")
     +(off?'<button type="button" class="btn ixa" id="kmIxApply">Appliquer '+kmF2(ci)+" aux "+off+" trajet(s) de "+esc(kmMonth(KM.cur))+"</button>":"")}
 function kmRenderCard(){
-  const cs=KM.cart.filter(c=>c.kind!=="out").sort(kmByD),outs=KM.cart.filter(c=>c.kind==="out"),cardP=KM.pleins.filter(p=>p.card!==false);
-  const tc=kmR2(cs.reduce((s,c)=>s+(+c.dh||0),0)),tp=kmR2(cardP.reduce((s,p)=>s+(+p.dh||0),0)),to=kmR2(outs.reduce((s,c)=>s+(+c.dh||0),0));
-  $("#kmBal").textContent=kmDH(tc-tp-to);
-  $("#kmKSub").textContent=cs.length?cs.length+" recharge(s) · "+kmDH(tc)+" · payé avec la carte "+kmDH(tp)+(to?" · retiré "+kmDH(to):""):"Aucune recharge pour l’instant.";
+  const C=kmCardSum(),{cs,outs,tc,tp,to}=C,ci=+KM.S.indice||1;
+  $("#kmBal").textContent=cs.length?kmDH(C.bal):"—";
+  $("#kmKSub").innerHTML=[cs.length?(cs.length>1?cs.length+" recharges":"Recharge")+" "+kmDH(tc,"+ "):"Aucune recharge saisie","Gasoil payé "+kmDH(tp,"− "),"Retiré "+kmDH(to,"− ")].map(x=>"<span>"+esc(x)+"</span>").join("");
   $("#kmKTbl").innerHTML=KM.cart.length?'<table class="km-t"><thead><tr><th>Date</th><th>Mouvement</th><th class="n">Montant</th><th></th></tr></thead><tbody>'+KM.cart.slice().sort(kmByD).reverse().map(c=>'<tr data-kid="'+esc(c.id)+'"><td class="dt" data-l="Date">'+esc(kmD(c.date))+'</td><td data-l="Mouvement">'+(c.kind==="out"?"Retrait de ma part":"Recharge")+'</td><td class="n" data-l="Montant">'+esc(kmDH(c.dh,c.kind==="out"?"− ":"+ "))+'</td><td data-l=""><div class="km-ra"><button type="button" class="btn sm dl">Supprimer</button></div></td></tr>').join("")+"</tbody></table>":"";
-  const last=cs[cs.length-1];
-  if(!last){KM.rest=0;$("#kmWHint").textContent="";$("#kmCyc").innerHTML='<div class="km-empty">Ajoute la première recharge, par exemple 1 500 DH.</div>';return}
-  const ci=+KM.S.indice||1,target=Math.round((+last.dh||0)/ci);
-  const tr=KM.trips.filter(t=>t.date>=last.date),km=tr.reduce((s,t)=>s+(+t.km||0),0),ndf=kmR2(tr.reduce((s,t)=>s+kmAmt(t),0));
-  const sp=kmR2(cardP.filter(p=>p.date>=last.date).reduce((s,p)=>s+(+p.dh||0),0)),mine=kmR2(ndf-sp);
-  const wd=kmR2(outs.filter(c=>c.date>=last.date).reduce((s,c)=>s+(+c.dh||0),0)),rest=kmR2(mine-wd),pct=target?Math.min(100,km/target*100):0,left=target-km;
-  $("#kmCyc").innerHTML='<div class="kl"><span>Recharge du '+esc(kmD(last.date))+'</span><b>'+esc(kmDH(last.dh))+'</b></div>'
-    +'<div class="kl"><span>Équivaut, à l’indice '+esc(kmF2(ci))+'</span><b>'+kmKm(target)+'</b></div>'
+  const last=cs[cs.length-1];let h="";
+  if(last){const li=+last.indice||ci,target=Math.round((+last.dh||0)/li),tr=KM.trips.filter(t=>t.date>=last.date),km=tr.reduce((s,t)=>s+(+t.km||0),0),ndf=kmR2(tr.reduce((s,t)=>s+kmAmt(t),0)),pct=target?Math.min(100,km/target*100):0,left=target-km;
+    h+='<div class="kl"><span>Recharge du '+esc(kmD(last.date))+'</span><b>'+esc(kmDH(last.dh))+'</b></div>'
+    +'<div class="kl"><span>Équivaut, à l’indice '+esc(kmF2(li))+'</span><b>'+kmKm(target)+'</b></div>'
     +'<div class="km-bar" role="img" aria-label="'+Math.round(pct)+' %"><i style="width:'+pct.toFixed(1)+'%"></i></div>'
     +'<div class="kl"><span>Parcouru depuis la recharge</span><b>'+kmKm(km)+" = "+esc(kmDH(ndf))+'</b></div>'
-    +'<div class="kl"><span>'+(left>0?"Reste avant d’atteindre "+esc(kmDH(last.dh)):left<0?"Recharge dépassée de":"Recharge atteinte exactement")+'</span><b>'+kmKm(Math.abs(left))+'</b></div>'
-    +'<div class="kl"><span>Gasoil payé avec la carte</span><b class="r">'+esc(kmDH(sp))+'</b></div>'
-    +'<div class="kl big"><span>Ma part (NDF − gasoil)</span><b class="'+(mine<0?"r":"g")+'">'+esc(kmDH(mine))+'</b></div>'
-    +'<div class="kl"><span>Déjà retiré</span><b>'+esc(kmDH(wd))+'</b></div>'
-    +'<div class="kl"><span>'+(rest>0?"Reste à retirer":"Part entièrement retirée")+'</span><b class="'+(rest>0?"g":"")+'">'+esc(kmDH(Math.max(0,rest)))+"</b></div>";
-  KM.rest=Math.max(0,rest);$("#kmWHint").textContent=KM.rest>0?"« J’ai retiré ma part » sans montant enregistre le reste à retirer ("+kmDH(KM.rest)+").":""}
+    +'<div class="kl"><span>'+(left>0?"Reste avant d’atteindre "+esc(kmDH(last.dh)):left<0?"Recharge dépassée de":"Recharge atteinte exactement")+'</span><b>'+kmKm(Math.abs(left))+'</b></div>'}
+  else h+='<div class="km-empty">Ajoute ta dernière recharge (date et montant) pour voir le solde de la carte et les kilomètres qu’elle couvre.</div>';
+  const nO=outs.length,lo=C.lastOut;
+  h+='<div class="kl sep"><span>NDF au total · '+kmKm(C.km)+'</span><b>'+esc(kmDH(C.ndf))+'</b></div>'
+    +'<div class="kl"><span>Gasoil payé avec la carte</span><b class="r">'+esc(kmDH(tp,"− "))+'</b></div>'
+    +'<div class="kl big"><span>Ma part (NDF − gasoil)</span><b class="'+(C.part<-0.004?"r":"g")+'">'+esc(kmSg(C.part))+'</b></div>'
+    +'<div class="kl"><span>Déjà retiré'+(nO?" · "+nO+" retrait"+(nO>1?"s":"")+", le dernier le "+esc(kmD(lo.date)):"")+'</span><b class="'+(to>0?"r":"")+'">'+esc(kmDH(to,to>0?"− ":""))+'</b></div>'
+    +(C.rest<-0.004?'<div class="kl big w"><span>Avance à couvrir</span><b>'+esc(kmDH(-C.rest))+'</b></div><p class="km-adv">'+kmAdvTx(C)+'</p>'
+      :'<div class="kl big"><span>'+(C.rest>0.004?"Reste à retirer":to>0?"Part entièrement retirée":"Reste à retirer")+'</span><b class="'+(C.rest>0.004?"g":"")+'">'+esc(kmDH(Math.max(0,C.rest)))+'</b></div>');
+  if(cs.length&&C.bal<-0.004)h='<p class="km-adv">Le solde de la carte est négatif : une recharge manque peut-être, ou un plein payé en espèces est marqué « carte ».</p>'+h;
+  $("#kmCyc").innerHTML=h;
+  KM.rest=Math.max(0,C.rest);$("#kmWHint").textContent=KM.rest>0?"« J’ai retiré ma part » sans montant enregistre le reste à retirer ("+kmDH(KM.rest)+").":""}
 
 /* ---------- Firestore ---------- */
 const kmCol=n=>fdb.collection(n);
@@ -2783,11 +2803,15 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
   $("#kmPTbl").onclick=async e=>{const b=e.target.closest(".dl"),tr=e.target.closest("tr[data-pid]");if(!b||!tr||!kmSure(b))return;try{await kmDel("km_pleins",tr.dataset.pid)}catch(err){toast(errMsg(err,"Échec de la suppression."))}};
   /* carte gasoil */
   $("#kmKAdd").onclick=()=>{KM.out=false};$("#kmKOut").onclick=()=>{KM.out=true};
+  $("#kmKF").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();e.target.blur()}});
+  $("#kmOutBox").onclick=()=>$(".km-card").scrollIntoView({behavior:"smooth",block:"start"});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("#kmView").hidden)renderKm()});
   $("#kmKF").onsubmit=async e=>{e.preventDefault();const out=e.submitter?e.submitter.id==="kmKOut":KM.out,m=$("#kmKMsg"),date=$("#kmKDate").value;let dh=kmR2(+$("#kmKDh").value);
     if(out&&!(dh>0))dh=kmR2(KM.rest);
     if(!date||!(dh>0)){m.textContent=out?"Rien à retirer pour l’instant : indique un montant si besoin.":"Indique la date et le montant de la recharge.";return}
-    try{await kmPut("km_carte",null,out?{date,dh,kind:"out",ts:Date.now()}:{date,dh,ts:Date.now()});$("#kmKDh").value="";
-      m.textContent=out?"Retrait enregistré : "+kmDH(dh)+".":"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+"."}
+    const before=out?Math.max(0,kmCardSum().rest):0,adv=kmR2(dh-before);
+    try{await kmPut("km_carte",null,out?{date,dh,kind:"out",ts:Date.now()}:{date,dh,indice:+KM.S.indice||null,ts:Date.now()});$("#kmKDh").value="";
+      m.textContent=out?"Retrait enregistré : "+kmDH(dh)+(adv>0.004?" · dont "+kmDH(adv)+" d’avance"+(kmAdvKm(adv)?" ≈ "+kmKm(kmAdvKm(adv))+" à faire.":"."):"."):"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+"."}
     catch(err){m.textContent=errMsg(err)}};
   $("#kmKTbl").onclick=async e=>{const b=e.target.closest(".dl"),tr=e.target.closest("tr[data-kid]");if(!b||!tr||!kmSure(b))return;try{await kmDel("km_carte",tr.dataset.kid)}catch(err){toast(errMsg(err,"Échec de la suppression."))}};
   /* export, réglages, import */

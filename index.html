@@ -11,14 +11,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Valtera">
-<script src="boot.js?v=20261204001220"></script>
+<script src="boot.js?v=20261208181548"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="preload" href="vendor/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261204001220">
+<link rel="stylesheet" href="style.css?v=20261208181548">
 </head>
 <body>
 <section class="gate gut" id="gate" hidden>
@@ -156,7 +156,8 @@
         <div class="km-figs">
           <div class="km-fig"><span>À réclamer (km × indice)</span><strong id="kmRemb">0,00 DH</strong></div>
           <div class="km-fig r"><span id="kmGLab">Gasoil du mois</span><strong id="kmGas">0,00 DH</strong><small id="kmGNote"></small></div>
-          <div class="km-fig g" id="kmNetBox"><span>Reste pour toi</span><strong id="kmNet">0,00 DH</strong></div>
+          <div class="km-fig g" id="kmNetBox"><span>Ta part ce mois (NDF − gasoil)</span><strong id="kmNet">0,00 DH</strong></div>
+          <div class="km-fig k" id="kmOutBox" role="button" tabindex="0" title="Voir la carte gasoil"><span>Retiré de la carte</span><strong id="kmOutF">0,00 DH</strong><small id="kmOutN"></small></div>
         </div>
       </div>
     </div>
@@ -181,7 +182,7 @@
     </div>
     <div class="panel km-card">
       <h3>Carte gasoil</h3>
-      <p class="meta">Chaque recharge est divisée par l’indice pour savoir combien de kilomètres elle couvre. La différence entre la NDF et le gasoil payé avec la carte est ta part.</p>
+      <p class="meta">Chaque recharge est divisée par l’indice pour savoir combien de kilomètres elle couvre. La différence entre la NDF et le gasoil payé avec la carte est ta part ; ce que tu retires en plus est une avance, que les prochains kilomètres couvriront.</p>
       <div class="km-kc">
         <div class="km-plastic"><div class="t"><span class="chipc"></span><span>Carte gasoil</span></div><div><small>Solde de la carte</small><div class="km-bal" id="kmBal">0,00 DH</div></div><small id="kmKSub"></small></div>
         <div class="km-cyc" id="kmCyc"></div>
@@ -611,7 +612,7 @@
 <script src="vendor/firebase/firebase-app-compat.js"></script>
 <script src="vendor/firebase/firebase-auth-compat.js"></script>
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="config.js?v=20261204001220"></script>
-<script src="app.js?v=20261204001220"></script>
+<script src="config.js?v=20261208181548"></script>
+<script src="app.js?v=20261208181548"></script>
 </body>
 </html>
