@@ -1199,7 +1199,7 @@ $("#uDel").onclick=async()=>{const r=uEdit;if(!r)return;
   catch(e){$("#uNote").textContent=errMsg(e)}};
 /* ===================== module Fiches de visite ===================== */
 let visRO=false,visSrc={},visUnsubs=[];
-let visites=[],visEditing=null,visPhotos=[],visRefs=[],visDelArmed=false,visQ="",visUnsub=null;
+let visites=[],visEditing=null,visPhotos=[],visRefs=[],visRefsM=[],visDelArmed=false,visQ="",visUnsub=null;
 function canVisites(){return isOwner()||(ME.modules.includes("visites")&&ME.role==="collab")}
 const CH={on:["Oui","Non"],bmf:["B","M","F"]};
 const TYPO_SUB={"Maison":["Unifamiliale","Multifamiliale"],"Villa":["Isolée","En bande","Jumelée"],"Local commercial":["Avec accès rue","Sans accès rue"]};
@@ -1303,7 +1303,7 @@ function renderVisites(){
         h("div",{class:"vt",text:visTitle(v)}),
         v.dossier?h("div",{class:"meta",text:"Dossier "+v.dossier}):null,
         h("div",{class:"vloc"},ic("pin",14),h("span",{text:visAddr(v)||"Adresse à compléter"})),
-        h("div",{class:"meta",text:[v.visiteur,v.valeur?fmt(v.valeur)+" DH":"",(v.refs||[]).length?(v.refs.length+" référence"+(v.refs.length>1?"s":"")):"",(v.plans||[]).length?(v.plans.length+" croquis"):""].filter(Boolean).join(" · ")}),
+        h("div",{class:"meta",text:[v.visiteur,v.valeur?fmt(v.valeur)+" DH":"",refCountTxt(v),(v.plans||[]).length?(v.plans.length+" croquis"):""].filter(Boolean).join(" · ")}),
         h("div",{class:"acts"},h("button",{class:"btn sm",type:"button",onclick:e=>{e.stopPropagation();downloadVisitePdf(v,e.currentTarget)}},ic("download",14),"PDF")))))})}
 $("#visSearch").addEventListener("input",e=>{visQ=e.target.value;renderVisites()});
 $("#visKindF").addEventListener("change",renderVisites);$("#visByF").addEventListener("change",renderVisites);
@@ -1326,8 +1326,16 @@ function buildVisForm(){
     if(s.rooms){fs.insertBefore(h("div",{class:"rooms"},h("div",{class:"tblwrap flat"},h("table",{class:"t",id:"vRooms"})),h("button",{class:"btn sm",type:"button",text:"+ Ajouter une pièce",onclick:()=>{addRoom({});}})),g)}
     if(s.lots){fs.append(h("div",{class:"lots",id:"vLots"}),h("div",{class:"lotfoot"},h("button",{class:"btn sm",type:"button",text:"+ Ajouter un lot",onclick:()=>{addLot({lot:"",sous:[{n:""}]});updAv()}}),h("div",{class:"avglob",id:"vAvGlob"})))}
     if(s.refs){fs.append(h("div",{class:"refs"},h("div",{class:"refhead"},h("b",{text:"Éléments de référence"}),h("span",{class:"meta",id:"vRefInfo"})),
-      h("div",{class:"tblwrap flat"},h("table",{class:"t",id:"vRefTbl"})),
-      h("div",{class:"acts",style:"padding:0"},h("button",{class:"btn sm",type:"button",text:"Proposer les témoins proches",onclick:proposeRefs}),h("button",{class:"btn sm",type:"button",text:"Ajouter par référence (T-…)",onclick:addRefByCode})),
+      h("div",{class:"tblwrap flat"},h("table",{class:"t reft",id:"vRefTbl"})),
+      h("div",{class:"acts refacts",style:"padding:0"},h("button",{class:"btn sm",type:"button",id:"vRefAdd",text:"+ Ajouter une référence",onclick:()=>refStep("kind")}),
+        h("div",{class:"refkind",id:"vRefKind",hidden:true},h("span",{class:"meta",text:"Ajouter :"}),
+          h("button",{class:"btn sm pri",type:"button",id:"vRefKTem",text:"Témoin (avec code)",onclick:()=>refStep("tem")}),
+          h("button",{class:"btn sm",type:"button",id:"vRefKRef",text:"Référence (sans code)",onclick:addRefRow}),
+          h("button",{class:"linkbtn",type:"button",text:"Annuler",onclick:()=>refStep()})),
+        h("div",{class:"refkind",id:"vRefTem",hidden:true},h("span",{class:"meta",text:"Témoin de ta base :"}),
+          h("button",{class:"btn sm",type:"button",text:"Proposer les témoins proches",onclick:proposeRefs}),
+          h("button",{class:"btn sm",type:"button",text:"Ajouter par référence (T-…)",onclick:addRefByCode}),
+          h("button",{class:"linkbtn",type:"button",text:"Fermer",onclick:()=>refStep()}))),
       h("div",{id:"vRefPick"})))}
     B.append(fs)});
   B.append(h("fieldset",null,h("legend",{text:"Photos"}),h("div",{class:"thumbs",id:"vThumbs"}),h("div",{class:"acts",style:"padding:0"},
@@ -1382,7 +1390,7 @@ function openVisite(v,preset){
   fieldsOf().forEach(([k,l,type])=>{if(type==="chips"||type==="multi"){if(k!=="typoSub")setChips(k,d[k]||(type==="multi"?[]:""));return}const e=$("#v_"+k);if(e)e.value=d[k]!=null?(type==="num"?plain(d[k]):d[k]):""});
   if(visKind==="bien"){updTypoSub(d.typoSub||"");(d.pieces||[]).forEach(addRoom);if(!(d.pieces||[]).length)ROOM_DEF.forEach(p=>addRoom({piece:p}))}
   if(visKind==="avancement"){(d.lots||[]).forEach(addLot);updAv()}
-  visPhotos=[...(d.photos||[])];renderVisThumbs();visRefs=[...(d.refs||[])];renderRefs();const rp=$("#vRefPick");if(rp)rp.innerHTML="";
+  visPhotos=[...(d.photos||[])];renderVisThumbs();visRefs=[...(d.refs||[])];visRefsM=(d.refsM||[]).map(r=>({...r}));renderRefs();refStep();
   $("#visTitle").textContent=v?(v.ref?v.ref+" · ":"")+KINDS[visKind].label+(v.dossier?" · dossier "+v.dossier:""):KINDS[visKind].nouv;
   $("#visDone").checked=d.status==="terminee";$("#visDel").hidden=!v||!isOwner();$("#visTemoin").hidden=!v||visKind==="avancement";$("#visNote").textContent="";
   $("#visShare").hidden=!canSharePdf();
@@ -1399,7 +1407,7 @@ function openVisite(v,preset){
 function readVisite(){
   const o={kind:visKind};fieldsOf().forEach(([k,l,type])=>{if(type==="chips")o[k]=getChips(k);else if(type==="multi")o[k]=getChips(k,true);else{const e=$("#v_"+k);if(!e)return;const val=e.value.trim();o[k]=type==="num"?(val===""?null:(SURF_KEYS.has(k)?surfIn(val):numIn(val))):val}});
   o.gps=$("#v_gps").value.trim();const g=coordsFrom(o.gps);if(g)o.gps=gpsStr(g);
-  if(visKind==="bien")o.pieces=readRooms();if(visKind==="avancement")o.lots=readLots();o.refs=[...visRefs];o.photos=[...visPhotos];o.plans=JSON.parse(JSON.stringify(visPlans||[]));o.status=$("#visDone").checked?"terminee":"brouillon";o.shared=isOwner()?$("#visShared").checked:!!visEditing?.shared;return o}
+  if(visKind==="bien")o.pieces=readRooms();if(visKind==="avancement")o.lots=readLots();if($("#vRefTbl"))o.refsM=readRefsM().filter(r=>!refEmpty(r));o.refs=[...visRefs];o.photos=[...visPhotos];o.plans=JSON.parse(JSON.stringify(visPlans||[]));o.status=$("#visDone").checked?"terminee":"brouillon";o.shared=isOwner()?$("#visShared").checked:!!visEditing?.shared;return o}
 $("#visSave").onclick=async()=>{const o=readVisite(),base=visEditing,b=$("#visSave");
   if(o.gps&&!coordsFrom(o.gps)){$("#visNote").textContent="Coordonnées illisibles : écris « latitude, longitude »."; return}
   const id=base?.id||("v"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
@@ -1432,18 +1440,41 @@ $("#visBody").addEventListener("change",e=>{if(e.target.id==="v_gps")autoPlace()
 /* ---------- éléments de référence (témoins) ---------- */
 const TYPO_TO_TYPE={"Maison":["Maison","Villa"],"Appartement":["Appartement"],"Villa":["Villa","Maison"],"Local commercial":["Local commercial"],"Usine":["Usine","Entrepôt / dépôt"]};
 function refOrigin(c){const s=(c.source+" "+c.nature+" "+c.contactName).toLowerCase();return /agence|agenz|mubawab|avito|sax|immo/.test(s)?"Ag. immob":"Particulier"}
-function renderRefs(){const T=$("#vRefTbl");if(!T)return;T.innerHTML="";const g=coordsFrom($("#v_gps")?.value||"");
-  $("#vRefInfo").textContent=visRefs.length?visRefs.length+" témoin"+(visRefs.length>1?"s":""):"Aucun pour l’instant";
-  if(!visRefs.length)return;
+function refEmpty(r){return !(r.d||r.tel||r.adr)}
+function refCountTxt(v){const n=(v.refs||[]).length+(v.refsM||[]).filter(r=>!refEmpty(r)).length;return n?n+" référence"+(n>1?"s":""):""}
+function refInfo(list){const e=$("#vRefInfo");if(!e)return;const nt=visRefs.length,nr=list.filter(r=>!refEmpty(r)).length;
+  e.textContent=nt||nr?[nt?nt+" témoin"+(nt>1?"s":""):"",nr?nr+" référence"+(nr>1?"s":"")+" sans code":""].filter(Boolean).join(" · "):"Aucune pour l’instant"}
+/* « + Ajouter une référence » → choix du type → (témoin) proposer les proches ou ajouter par T-… */
+function refStep(k){const A=$("#vRefAdd"),K=$("#vRefKind"),T=$("#vRefTem"),P=$("#vRefPick");if(!A)return;
+  A.hidden=!!k;K.hidden=k!=="kind";T.hidden=k!=="tem";if(k!=="tem"&&P)P.innerHTML=""}
+function refRow(tr){const q=k=>{const e=tr.querySelector(k);return e?e.value.trim():""};return {t:"ref",d:q(".rf-d"),tel:q(".rf-t"),adr:q(".rf-a"),ag:q(".rf-o")==="a"}}
+function readRefsM(){const T=$("#vRefTbl");if(!T||!T.querySelector("tbody"))return visRefsM;return [...T.querySelectorAll("tbody tr.rf-ref")].map(refRow)}
+function refRedraw(){visRefsM=readRefsM();renderRefs()}
+function addRefRow(){visRefsM=readRefsM().filter(r=>!refEmpty(r));visRefsM.push({t:"ref",d:"",tel:"",adr:"",ag:false});refStep();renderRefs();
+  const rows=$$("#vRefTbl tbody tr.rf-ref"),last=rows[rows.length-1];if(last){const f=last.querySelector(".rf-d");if(f)f.focus()}}
+function renderRefs(){const T=$("#vRefTbl");if(!T)return;T.innerHTML="";const g=coordsFrom($("#v_gps")?.value||"");refInfo(visRefsM);
+  if(!visRefs.length&&!visRefsM.length)return;
   T.append(h("thead",null,h("tr",null,...["Réf.","Typologie","Prix","Tél","Adresse","Origine",""].map(l=>h("th",{"data-k":""},l)))));
   const tb=h("tbody");visRefs.forEach(id=>{const c=items.find(x=>x.id===id);
-    if(!c){tb.append(h("tr",{style:"cursor:default"},h("td",{colspan:6,class:"meta",text:"Témoin introuvable (supprimé ?)"}),h("td",null,h("button",{class:"btn sm",type:"button",text:"✕",onclick:()=>{visRefs=visRefs.filter(x=>x!==id);renderRefs()}}))));return}
+    if(!c){tb.append(h("tr",{class:"rf-tem",style:"cursor:default"},h("td",{colspan:6,class:"meta c-full",text:"Témoin introuvable (supprimé ?)"}),h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕",onclick:()=>{visRefs=visRefs.filter(x=>x!==id);refRedraw()}}))));return}
     const cg=gpsOf(c),d=g&&cg?distM(g,cg):null;
-    tb.append(h("tr",{style:"cursor:default"},h("td",{class:"num",text:c.ref||"—"}),h("td",{text:[c.type,c.tx!=="Vente"?c.tx:""].filter(Boolean).join(" · ")}),
-      h("td",{class:"num",text:fmt(c.price)+priceSuf(c.tx)}),h("td",{class:"num",text:c.contactTel||"—"}),
-      h("td",{class:"wrap",text:[c.address,c.district,c.city].filter(Boolean).join(", ")+(d!=null?" · à "+Math.round(d)+" m":"")}),h("td",{text:refOrigin(c)}),
-      h("td",null,h("button",{class:"btn sm",type:"button",text:"✕","aria-label":"Retirer",onclick:()=>{visRefs=visRefs.filter(x=>x!==id);renderRefs()}}))))});
-  T.append(tb)}
+    tb.append(h("tr",{class:"rf-tem",style:"cursor:default"},h("td",{class:"num c-ref"},h("b",{text:c.ref||"—"}),c.code?h("small",{class:"rf-code",text:"Code "+c.code}):null),h("td",{class:"c-typo",text:[c.type,c.tx!=="Vente"?c.tx:""].filter(Boolean).join(" · ")}),
+      h("td",{class:"num c-prix",text:fmt(c.price)+priceSuf(c.tx)}),h("td",{class:"num c-tel",text:c.contactTel||"—"}),
+      h("td",{class:"wrap c-adr c-full",text:[c.address,c.district,c.city].filter(Boolean).join(", ")+(d!=null?" · à "+Math.round(d)+" m":"")}),h("td",{class:"c-ori",text:refOrigin(c)}),
+      h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":"Retirer le témoin",onclick:()=>{visRefs=visRefs.filter(x=>x!==id);refRedraw()}}))))});
+  visRefsM.forEach(r=>{const o=h("select",{class:"rf-o","aria-label":"Origine"},h("option",{value:"p",text:"Particulier"}),h("option",{value:"a",text:"Ag. immob"}));o.value=r.ag?"a":"p";
+    tb.append(h("tr",{class:"rf-ref",style:"cursor:default"},h("td",{class:"c-ref"},h("span",{class:"rf-kind",text:"Référence"})),
+      h("td",{colspan:2,class:"c-full"},h("input",{class:"rf-d",value:r.d||"",placeholder:"Appartement · 95 m² · 1 200 000 DH","aria-label":"Description (type, surface, prix)",autocomplete:"off"})),
+      h("td",{class:"c-tel"},h("input",{class:"rf-t",value:r.tel||"",inputmode:"tel",placeholder:"06…","aria-label":"Téléphone",autocomplete:"off"})),
+      h("td",{class:"c-adr c-full"},h("input",{class:"rf-a",value:r.adr||"",placeholder:"Rue, quartier, ville","aria-label":"Adresse",autocomplete:"off"})),
+      h("td",{class:"c-ori"},o),
+      h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":"Retirer la référence",onclick:e=>{e.currentTarget.closest("tr").remove();refRedraw()}}))))});
+  T.append(tb);
+  T.oninput=()=>refInfo(readRefsM());
+  /* une référence ajoutée puis laissée vide disparaît dès qu'on la quitte (et n'est jamais enregistrée) */
+  if(!T.dataset.fo){T.dataset.fo="1";T.addEventListener("focusout",()=>setTimeout(()=>{const a=document.activeElement;let gone=false;
+    T.querySelectorAll("tbody tr.rf-ref").forEach(tr=>{if(!tr.contains(a)&&refEmpty(refRow(tr))){tr.remove();gone=true}});
+    if(gone){visRefsM=readRefsM();if(visRefs.length||visRefsM.length)refInfo(visRefsM);else renderRefs()}},0))}}
 function proposeRefs(){const P=$("#vRefPick");P.innerHTML="";const g=coordsFrom($("#v_gps").value);
   if(!g){P.append(h("p",{class:"note",text:"Ajoute d’abord les coordonnées (bouton « Ma position »)."}));return}
   const types=visKind==="terrain"?["Terrain"]:visKind==="avancement"?null:(TYPO_TO_TYPE[getChips("typo")]||null);
@@ -1451,12 +1482,13 @@ function proposeRefs(){const P=$("#vRefPick");P.innerHTML="";const g=coordsFrom(
   if(!n.length){P.append(h("p",{class:"note",text:"Aucun témoin"+(types?" de ce type":"")+" à moins de 1,5 km."}));return}
   P.append(h("p",{class:"note",text:"Témoins à moins de 1,5 km"+(types?" ("+types.join(", ")+")":"")+". Touche pour ajouter."}));
   const box=h("div",{class:"refpick"});
-  n.forEach(({c,d})=>box.append(h("button",{type:"button",class:"refopt",onclick:e=>{visRefs.push(c.id);e.currentTarget.remove();renderRefs()}},
+  n.forEach(({c,d})=>box.append(h("button",{type:"button",class:"refopt",onclick:e=>{visRefs.push(c.id);e.currentTarget.remove();refRedraw()}},
     h("b",{class:"num",text:(c.ref||"")+" · "+fmt(c.price)+priceSuf(c.tx)}),h("span",{class:"meta",text:[c.type,c.surface?plain(c.surface)+" m²":"",Math.round(d)+" m"].filter(Boolean).join(" · ")}))));
   P.append(box)}
-function addRefByCode(){const P=$("#vRefPick");P.innerHTML="";const inp=h("input",{placeholder:"T-0123",style:"max-width:140px"});
-  const go=()=>{const v=inp.value.trim().toUpperCase().replace(/^T-?(\d+)$/,(m,d)=>"T-"+d.padStart(4,"0"));const c=items.find(x=>(x.ref||"").toUpperCase()===v);
-    if(!c){toast("Aucun témoin "+v+".");return}if(!visRefs.includes(c.id))visRefs.push(c.id);renderRefs();P.innerHTML=""};
+function addRefByCode(){const P=$("#vRefPick");P.innerHTML="";const inp=h("input",{placeholder:"T-0123 ou code",style:"max-width:170px","aria-label":"Référence T-… ou code externe du témoin"});
+  /* « T-12 », « 12 » → T-0012 ; sinon le code externe du témoin (SAX…) */
+  const go=()=>{const raw=inp.value.trim(),v=raw.toUpperCase().replace(/^(?:T-?)?(\d{1,5})$/,(m,d)=>"T-"+d.padStart(4,"0"));const c=items.find(x=>(x.ref||"").toUpperCase()===v)||(raw&&items.find(x=>String(x.code||"").trim().toUpperCase()===raw.toUpperCase()));
+    if(!c){toast("Aucun témoin "+raw+".");return}if(!visRefs.includes(c.id))visRefs.push(c.id);refRedraw();P.innerHTML=""};
   inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}});
   P.append(h("div",{class:"gpsrow"},inp,h("button",{class:"btn sm pri",type:"button",text:"Ajouter",onclick:go})));inp.focus()}
 
@@ -1478,7 +1510,8 @@ function visText(v){const L=[],k=kindOf(v);L.push(KINDS[k].label.toUpperCase()+(
   secsOf(k).forEach(s=>{const parts=s.f.map(([k,l])=>{const x=v[k];if(x==null||x===""||(Array.isArray(x)&&!x.length))return null;if(k==="dossier"||k==="date"||k==="visiteur")return null;return l+" : "+(Array.isArray(x)?x.join(", "):typeof x==="number"?plain(x):x)}).filter(Boolean);
     if(s.rooms&&(v.pieces||[]).length)parts.unshift(...v.pieces.map(p=>[p.piece,[p.sol,p.murs,p.plafond,p.menuiserie].filter(Boolean).join(" / ")].filter(Boolean).join(" : ")));
     if(s.lots&&(v.lots||[]).length){const r=avCalc(v.lots);v.lots.forEach((lt,i)=>parts.push(lt.lot+" : "+(r.lots[i].av!=null?Math.round(r.lots[i].av)+" %":"—")+" ("+lt.sous.filter(x=>x.n).map(x=>x.n+" "+(x.av!=null?x.av+" %":"—")).join(", ")+")"));if(r.global!=null)parts.push("Avancement global : "+Math.round(r.global)+" %")}
-    if(s.refs&&(v.refs||[]).length)parts.push("Références : "+v.refs.map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}).filter(Boolean).join(" ; "));
+    if(s.refs){const rl=[...(v.refs||[]).map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+(c.code?" (code "+c.code+")":"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}),...(v.refsM||[]).filter(r=>!refEmpty(r)).map(r=>[r.d,r.tel,r.adr,r.ag?"Ag. immob":"Particulier"].filter(Boolean).join(", "))].filter(Boolean);
+      if(rl.length)parts.push("Références : "+rl.join(" ; "))}
     if(parts.length){L.push("");L.push(s.t.toUpperCase());parts.forEach(p=>L.push("- "+p))}});
   return L.join("\n")}
 function canSharePdf(){try{return !!navigator.canShare&&navigator.canShare({files:[new File([""],"a.pdf",{type:"application/pdf"})]})}catch(e){return false}}
@@ -1641,7 +1674,7 @@ async function pdfKit(){
         [...eq.flatMap(k=>["B","M","F"].map(o=>X(v[k]===o))),X(v.eqReligieux==="Suffisant"),X(v.eqReligieux==="Insuffisant"),X(v.eqBus==="Oui"),X(v.eqBus==="Non")].map(xc)]})};
   K.sign=async v=>{const sig=await getSignature(v.createdBy||ME.uid);if(K.y>287-31){doc.addPage();K.y=M}
     K.y+=2.5;K.tbl({head:[[K.c("Remarques :",{styles:{halign:"left"}}),K.c("Signature visiteur :",{styles:{halign:"left"}})]],body:[[K.c(K.val(v.remarques)),K.c(sig?"":pt(v.visiteur||""),{styles:{minCellHeight:22,valign:"bottom",fontSize:7.5,textColor:[90,100,105]}})]],
-      columnStyles:{1:{cellWidth:62}},bodyStyles:{minCellHeight:22,valign:"top"},
+      columnStyles:{1:{cellWidth:62}},bodyStyles:{minCellHeight:22,valign:"top"},margin:{left:M,right:M,bottom:M},/* même marge basse que le test ci-dessus : le cadre ne déborde plus d'un trait sur une 2e page */
       didDrawCell:d=>{if(d.section==="body"&&d.column.index===1&&sig){try{const p=doc.getImageProperties(sig),r=Math.min((d.cell.width-6)/p.width,(d.cell.height-9)/p.height),w=p.width*r,hh=p.height*r;
         doc.addImage(sig,"PNG",d.cell.x+(d.cell.width-w)/2,d.cell.y+2,w,hh);doc.setFontSize(7.5);doc.setTextColor(90,100,105);doc.text(pt(v.visiteur||""),d.cell.x+d.cell.width/2,d.cell.y+d.cell.height-2,{align:"center"})}catch(e){}}}})};
   K.head4=(v,third)=>{const {b,c,val,tbl}=K;tbl({body:[
@@ -1702,7 +1735,9 @@ async function bienPdf(v){
   K.y+=2.5;tbl({body:[[c("Valeur du bien estimée :",{styles:{fontStyle:"bold",fillColor:[234,241,241]}}),c(v.valeur!=null&&v.valeur!==""?pt(fmt(v.valeur))+" DH":"",{styles:{fontStyle:"bold",fontSize:10}})]],columnStyles:{0:{cellWidth:60}}});
   // références
   title("Éléments de références :");const refs=(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean);
-  const rb=refs.map(r=>{const ag=refOrigin(r)==="Ag. immob";return [c([r.type,r.tx!=="Vente"?r.tx:"",r.surface?plain(r.surface)+" m²":"",r.price?fmt(r.price)+priceSuf(r.tx):"",r.ref?"("+r.ref+")":""].filter(Boolean).join(" · ")),c(val(r.contactTel)),c([r.address,r.district,r.city].filter(Boolean).join(", ")),xc(X(!ag)),xc(X(ag))]});
+  /* témoin de la base : « Code 111647 · … » (sa réf. T-… seulement s'il n'a pas de code) ; référence sans code : sa description seule */
+  const rb=refs.map(r=>{const ag=refOrigin(r)==="Ag. immob";return [c([r.code?"Code "+r.code:"",r.type,r.tx!=="Vente"?r.tx:"",r.surface?plain(r.surface)+" m²":"",r.price?fmt(r.price)+priceSuf(r.tx):"",!r.code&&r.ref?"("+r.ref+")":""].filter(Boolean).join(" · ")),c(val(r.contactTel)),c([r.address,r.district,r.city].filter(Boolean).join(", ")),xc(X(!ag)),xc(X(ag))]});
+  (v.refsM||[]).filter(r=>!refEmpty(r)).forEach(r=>rb.push([c(r.d||""),c(val(r.tel)),c(r.adr||""),xc(X(!r.ag)),xc(X(!!r.ag))]));
   while(rb.length<3)rb.push(["","","","",""]);
   tbl({head:[[c("Typologie"),c("Tél"),c("Adresse"),c("Particulier"),c("Ag. immob")]],body:rb,columnStyles:{0:{cellWidth:58},1:{cellWidth:27},3:{cellWidth:19},4:{cellWidth:19}}});
   await K.sign(v);return doc}
@@ -1729,7 +1764,7 @@ async function terrainPdf(v){
   tbl({head:[nu.map(t=>c(t))],body:[nu.map(l=>xc(X(on("nuisances").includes(l)))),...(v.nuisAutre?[[c("Autre : "+v.nuisAutre,{colSpan:3})]]:[])]});
   K.valeur(v);
   title("Étude de marché & transactions :");const et=["Étude de marché complète","Étude de marché incomplète","Témoins introduits dans la carte","Étude des transactions effectuée"];
-  const byType={};(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean).forEach(r=>{(byType[r.type||"Autre"]=byType[r.type||"Autre"]||[]).push(r.ref||r.code||"")});
+  const byType={};(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean).forEach(r=>{(byType[r.type||"Autre"]=byType[r.type||"Autre"]||[]).push(r.code||r.ref||"")});
   const codeRows=Object.entries(byType).map(([t,cs])=>[c(t+" : "+cs.filter(Boolean).join(" + "),{colSpan:4})]);if(v.codesAutres)codeRows.push([c(v.codesAutres,{colSpan:4})]);
   tbl({head:[et.map(t=>c(t))],body:[et.map(l=>xc(X(on("etude").includes(l)))),[c("Codes témoins",{colSpan:4,styles:{fontStyle:"bold",fillColor:[234,241,241]}})],...(codeRows.length?codeRows:[[c("",{colSpan:4})]])]});
   title("Documents (✓ = disponible lors de la visite) :".replace("✓","coché"));const dc=["C.P","P.C","N.R","C. des charges","P. autorisé","Autre"];
@@ -2147,7 +2182,7 @@ const CK_TOOLS=[["select","Sélection / déplacer",'<path d="M5 3l12 6-5 1.6L10 
   ["text","Texte",'<path d="M4 5h12M10 5v11"/>'],["erase","Gomme",'<path d="M3 15l7-7 5 5-4 4H7z"/><path d="M11 17h6"/>']];
 function ckIcon(p){return '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
 function ckView(){const st=$("#ckStage").getBoundingClientRect();return {W:Math.max(50,Math.round(st.width)),H:Math.max(50,Math.round(st.height)),s:CK.s,tx:CK.tx,ty:CK.ty}}
-function ckDraw(){if(!CK.plan)return;const V=ckView();const o={grid:CK.grid,dims:CK.dims,sel:CK.sel,bg:"#ffffff",hit:!CK.ro,brand:getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#1d6fe0"};
+function ckDraw(){if(!CK.plan)return;const V=ckView();const o={grid:CK.grid,dims:CK.dims,sel:CK.sel,bg:"#ffffff",hit:!CK.ro&&CK.tool==="select",brand:getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#1d6fe0"};
   if((CK.tool==="wall"||CK.tool==="line")&&CK.cur&&CK.hov){const last=CK.cur.pts[CK.cur.pts.length-1];if(last)o.prev=[last,CK.hov.p]}
   if((CK.tool==="dim"||CK.tool==="rect")&&CK.ptA){o.pts=[CK.ptA];if(CK.hov&&CK.tool==="dim")o.prev=[CK.ptA,CK.hov.p];
     if(CK.hov&&CK.tool==="rect"){const a=CK.ptA,b=CK.hov.p;o.tmpRect=[a,b]}}
@@ -2246,7 +2281,7 @@ function ckPanel(){const P=$("#ckPanel");if(!P)return;let h="";const T=CK.tool;
   else if(T==="text")h=ckHead("TEXTE","Choisis ou écris le texte, puis touche le plan à l’endroit voulu.")+'<div class="ckrow"><label class="cklen grow"><span>Texte</span><input id="ckTxt" value="'+ckEsc(CK.txt)+'" autocomplete="off"></label></div><div class="ckrow ckchips">'+CK_ROOMS.map(r=>'<button type="button" class="ckchip'+(r===CK.txt?" on":"")+'" data-room="'+ckEsc(r)+'">'+ckEsc(r)+'</button>').join("")+'</div>';
   else if(T==="erase")h=ckHead("GOMME","Touche un trait pour l’effacer : un seul segment à la fois (annulable). Pour supprimer une pièce entière : Sélection puis Supprimer.");
   else{const s=CK.sel&&ckFind(CK.sel.id);
-    if(!s)h=ckHead("SÉLECTION","Touche un élément pour le modifier. Glisse pour te déplacer, pince ou molette pour zoomer.");
+    if(!s)h=ckHead("SÉLECTION","Touche un élément pour le modifier, ou une cote pour écrire sa longueur exacte. Glisse pour te déplacer, pince ou molette pour zoomer.");
     else if(s.t==="wall"||s.t==="line"){const sg=CK.sel.seg!=null?ckSegs(s)[CK.sel.seg]:null,L=sg?Math.hypot(sg[1][0]-sg[0][0],sg[1][1]-sg[0][1]):0;
       h=ckHead(s.t==="wall"?"MUR":"LIGNE",sg?"Segment de "+ckM(L)+" m : écris la nouvelle longueur, la suite du tracé suit.":CK.sel.v!=null?"Glisse le point pour le déplacer.":"Touche un segment pour changer sa longueur.",!!sg)+
         (ckIsRect(s)?(()=>{const wh=ckRectWH(s);return '<div class="ckfix"><b>Pièce '+ckM(wh[0])+' × '+ckM(wh[1])+' m = '+ckM(wh[0]*wh[1]).replace(/,00$/,"")+' m²</b>'+ckNum("ckRoomW","Largeur ↔ (m)",ckM(wh[0]),null,"sm")+ckNum("ckRoomH","Longueur ↕ (m)",ckM(wh[1]),null,"sm")+'<button type="button" class="btn sm pri" id="ckRoomGo">Appliquer</button></div>'})():'')+
@@ -2324,7 +2359,7 @@ function ckPlaceOpening(w){let best=null;ckItems().forEach(it=>{if(it.t!=="wall"
   $$("#ckTools button").forEach(b=>b.classList.toggle("on",b.dataset.tool==="select"));ckPanel();ckDraw()}
 /* ---------- gestes ---------- */
 function ckDown(e){if(e.target.closest&&e.target.closest(".ckzoom"))return;
-  const dh=e.target.closest&&e.target.closest("[data-ck]");if(dh&&!CK.ro&&(CK.tool==="select"||((CK.tool==="wall"||CK.tool==="line")&&!CK.cur))&&CK.ptrs.size===0){e.preventDefault();
+  const dh=e.target.closest&&e.target.closest("[data-ck]");if(dh&&!CK.ro&&CK.tool==="select"&&CK.ptrs.size===0){e.preventDefault();
     const [id,sg]=dh.getAttribute("data-ck").split("|");ckEndWall();CK.tool="select";$$("#ckTools button").forEach(b=>b.classList.toggle("on",b.dataset.tool==="select"));
     CK.sel={id,seg:+sg};CK.kf="ckSegL";ckPanel();ckDraw();const l=$("#ckSegL");if(l){l.dataset.fresh="1";if(!CK_COARSE){l.focus();l.select()}}return}const st=$("#ckStage");st.setPointerCapture?.(e.pointerId);CK.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(CK.ptrs.size===2){const [a,b]=[...CK.ptrs.values()];CK.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};CK.drag=null;return}
