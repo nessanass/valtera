@@ -104,10 +104,16 @@ function errMsg(e,fallback){const c=e?.code||"";
   return fallback||"Échec de l’enregistrement, réessaie."}
 
 /* ===================== utilisateur et droits ===================== */
-const ME={uid:null,email:"",name:"",role:null,modules:[],expires:null};
+const ME={uid:null,email:"",name:"",role:null,modules:[],expires:null,temScope:"own",temFrom:[],hideOwner:false,visScope:"own",ownerUid:null};
 const ROLE_LBL={owner:"Propriétaire",collab:"Collaborateur",reader:"Lecteur"};
 function isOwner(){return ME.role==="owner"}
-function canAdd(){return isOwner()||ME.role==="collab"}
+/* modules donnés par le propriétaire : temoins, carte, visites, croquis, km (l'administration reste au propriétaire) */
+function hasMod(m){return isOwner()||(ME.modules||[]).includes(m)}
+function canTem(){return hasMod("temoins")}
+function canMap(){return hasMod("carte")}
+function canSeeTem(){return canTem()||canMap()}
+function canKm(){return hasMod("km")}
+function canAdd(){return isOwner()||(ME.role==="collab"&&hasMod("temoins"))}
 function canEditItem(c){return !!c&&(isOwner()||(ME.role==="collab"&&c.createdBy===ME.uid))}
 function canDelete(){return isOwner()}
 function canExport(){return isOwner()||ME.modules.includes("export")}
@@ -115,9 +121,12 @@ function applyRoleUi(){
   ["#addBtn","#pasteBtn","#mPaste"].forEach(s=>{const e=$(s);if(e)e.hidden=!canAdd()});
   ["#importBtn","#csvBtn","#mRestore"].forEach(s=>{const e=$(s);if(e)e.hidden=!isOwner()});
   ["#exportBtn","#kmlExport","#mBackup"].forEach(s=>{const e=$(s);if(e)e.hidden=!canExport()});
-  $("#modAdmin").hidden=!isOwner();if(!isOwner()&&curMod==="admin")showMod("temoins");
-  $("#modKm").hidden=!isOwner();if(!isOwner()&&curMod==="km")showMod("temoins");
-  $("#modVisites").hidden=!!ME.role&&!canVisites();if(!canVisites()&&curMod==="visites")showMod("temoins");
+  $("#modAdmin").hidden=!isOwner();if(!isOwner()&&curMod==="admin")showMod(firstMod());
+  $("#modKm").hidden=!canKm();if(ME.role&&!canKm()&&curMod==="km")showMod(firstMod());$("#kmAg").hidden=!isOwner();
+  {const r=!!ME.role;const mt=$("#mods [data-m=temoins]");if(mt)mt.hidden=r&&!canTem();const mc=$("#modCarte");if(mc)mc.hidden=r&&!canMap();
+   $$("#views button").forEach(b=>b.hidden=r&&(b.dataset.v==="map"?!canMap():!canTem()));
+   if(r&&curMod==="temoins"&&!canSeeTem())showMod(firstMod());else if(r&&canSeeTem()&&(view==="map"?!canMap():!canTem())){view=canTem()?"list":"map";LS.set("mc_view",view);shown=0}}
+  $("#modVisites").hidden=!!ME.role&&!canVisites();if(ME.role&&!canVisites()&&curMod==="visites")showMod(firstMod());
   $("#setSave").hidden=!!ME.role&&!isOwner();$("#setRO").hidden=!ME.role||isOwner();
   $("#acctMail").textContent=ME.email?(ME.email+(ME.role?" · "+ROLE_LBL[ME.role]:"")):"";$("#mLogout").hidden=!ME.uid;
 }
@@ -162,16 +171,27 @@ function rebuild(){items=Object.keys(PUB).map(id=>{const p=PUB[id],q=PRIV[id];
 let refsChecked=false;
 function scheduleRender(){clearTimeout(mergeT);mergeT=setTimeout(()=>{rebuild();loaded=true;render();
   if(!refsChecked&&!syncMeta.fromCache&&online){refsChecked=true;(isOwner()?ensureCounter():Promise.resolve()).then(fixRefs);if(isOwner())migrateSousSol()}updateAcct();if($("#view").open&&viewing){const c=items.find(x=>x.id===viewing.id);if(c)viewing=c}if($("#etude").open)renderEtude();if(curMod==="admin")renderAdmin()},60)}
-function stopListen(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];stopAdmin();stopVisites();if(typeof stopKm==="function")stopKm()}
+function stopListen(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];stopTem();stopAdmin();stopVisites();if(typeof stopKm==="function")stopKm()}
+/* témoins lisibles : propriétaire = tout ; sinon selon temScope (own | some + temFrom | all) et hideOwner, avec des requêtes que les règles peuvent prouver */
+let temUnsubs=[],TEAM={};
+function stopTem(){temUnsubs.forEach(u=>{try{u()}catch(e){}});temUnsubs=[]}
+function temAuthors(){if(isOwner()||!canSeeTem())return null;const sc=ME.temScope||"all",ou=ME.ownerUid,hide=!!ME.hideOwner;
+  if(sc==="all"&&!hide)return null;
+  let au=sc==="all"?Object.keys(TEAM).filter(u=>u!==ou):sc==="some"?(ME.temFrom||[]).filter(u=>!(hide&&u===ou)):[];
+  return [...new Set([ME.uid,...au.filter(Boolean)])]}
+function listenTem(){stopTem();Object.keys(PUB).forEach(k=>delete PUB[k]);Object.keys(PRIV).forEach(k=>delete PRIV[k]);
+  if(!canSeeTem()){loaded=true;scheduleRender();return}
+  const au=temAuthors(),qs=au?au.map(u=>tCol().where("createdBy","==",u)):[tCol()];
+  qs.forEach((q,i)=>temUnsubs.push(q.onSnapshot({includeMetadataChanges:true},s=>{
+    s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PUB[ch.doc.id];else PUB[ch.doc.id]=ch.doc.data()});
+    if(i===0)syncMeta={fromCache:s.metadata.fromCache,hasPendingWrites:s.metadata.hasPendingWrites};scheduleRender()},listenErr)));
+  if(canAdd()){const q=isOwner()?pCol():pCol().where("createdBy","==",ME.uid);
+    temUnsubs.push(q.onSnapshot(s=>{s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PRIV[ch.doc.id];else PRIV[ch.doc.id]=ch.doc.data()});scheduleRender()},()=>{}))}}
 function listenErr(e){if(e?.code==="permission-denied"){toast("Accès refusé par le serveur : reconnecte-toi.");$("#status").textContent="Ton accès a changé : recharge la page."}else $("#status").textContent="Connexion interrompue : les données affichées viennent de cet appareil."}
 function listen(){
-  stopListen();Object.keys(PUB).forEach(k=>delete PUB[k]);Object.keys(PRIV).forEach(k=>delete PRIV[k]);
-  const tq=isOwner()||ME.temScope!=="own"?tCol():tCol().where("createdBy","==",ME.uid);
-  unsubs.push(tq.onSnapshot({includeMetadataChanges:true},s=>{
-    s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PUB[ch.doc.id];else PUB[ch.doc.id]=ch.doc.data()});
-    syncMeta={fromCache:s.metadata.fromCache,hasPendingWrites:s.metadata.hasPendingWrites};scheduleRender()},listenErr));
-  if(canAdd()){const q=isOwner()?pCol():pCol().where("createdBy","==",ME.uid);
-    unsubs.push(q.onSnapshot(s=>{s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PRIV[ch.doc.id];else PRIV[ch.doc.id]=ch.doc.data()});scheduleRender()},()=>{}))}
+  stopListen();listenTem();
+  if(!isOwner())unsubs.push(fdb.doc("config/team").onSnapshot(d=>{const old=Object.keys(TEAM).sort().join();TEAM=d.exists?(d.data().m||{}):{};
+    if(ME.temScope==="all"&&ME.hideOwner&&Object.keys(TEAM).sort().join()!==old)listenTem();else scheduleRender()},()=>{}));
   unsubs.push(fdb.collection("etudes").where("createdBy","==",ME.uid).onSnapshot(s=>{etudes=s.docs.map(d=>({...d.data(),id:d.id}));if($("#etudesDlg").open)renderEtudes()},()=>{}));
   listenVisites();
   unsubs.push(fdb.doc("config/settings").onSnapshot(d=>{if(d.exists){const x=d.data();for(const k in S)if(x[k]!=null&&isFinite(+x[k]))S[k]=+x[k];scheduleRender()}},()=>{}));
@@ -1095,112 +1115,203 @@ $("#kmlExport").onclick=async()=>{closeMenu();const r=filtered().filter(c=>gpsOf
 /* ===================== modules ===================== */
 let curMod="temoins";
 const MOD_SOON={dossiers:"Dossiers",ia:"Assistant IA"};
+/* module demandé → module autorisé pour ce compte (sinon le premier module ouvert) */
+function modOk(m){if(MOD_SOON[m])return m;if(!ME.role)return m==="km"||m==="admin"?"temoins":m;
+  if(m==="admin"&&!isOwner())return firstMod();
+  if(m==="carte"&&!canMap())return canTem()?"temoins":firstMod();
+  if(m==="temoins"&&!canTem())return canMap()?"carte":firstMod();
+  if(m==="visites"&&!canVisites())return firstMod();
+  if(m==="km"&&!canKm())return firstMod();
+  return m}
 function showMod(m){
+  m=modOk(m);
   if(m==="carte"){m="temoins";if(view!=="map"){view="map";LS.set("mc_view",view);shown=0;mv=null}}
   else if(m==="temoins"&&curMod==="temoins"&&view==="map"&&isPhone()){view="list";LS.set("mc_view",view);shown=0}
   if(MOD_SOON[m]){toast("« "+MOD_SOON[m]+" » arrive dans une prochaine version de Valtera.");return}
-  if(m==="admin"&&!isOwner())m="temoins";
-  if(m==="visites"&&!canVisites())m="temoins";
-  if(m==="km"&&!isOwner())m="temoins";
   curMod=m;syncTabs();if(m==="temoins"&&loaded)render();
-  $("#temoinsView").hidden=m!=="temoins";$("#adminView").hidden=m!=="admin";$("#visitesView").hidden=m!=="visites";$("#kmView").hidden=m!=="km";
+  $("#temoinsView").hidden=m!=="temoins";$("#adminView").hidden=m!=="admin";$("#visitesView").hidden=m!=="visites";$("#kmView").hidden=m!=="km";$("#noneView").hidden=m!=="none";
   ["#addBtn","#pasteBtn","#tray"].forEach(s=>$(s).classList.toggle("mod-off",m!=="temoins"));
   if(m==="admin"){listenAdmin();renderAdmin()}
   if(m==="visites"){listenVisites();renderVisites()}
   if(m==="km"){listenKm();renderKm()}
   if(m==="temoins"&&view==="map"&&map)setTimeout(()=>map.invalidateSize(),60);
+  reqBarUpd();
   window.scrollTo({top:0})}
 $("#mods").addEventListener("click",e=>{const b=e.target.closest("button[data-m]");if(b)showMod(b.dataset.m)});
 
-/* ===================== administration (propriétaire) ===================== */
-let USERS={},INVITES={},admUnsubs=[];
-function stopAdmin(){admUnsubs.forEach(u=>{try{u()}catch(e){}});admUnsubs=[]}
+/* ===================== administration (propriétaire, seul administrateur) ===================== */
+const MODS=[["temoins","Témoins","Liste, fiches et recherche"],["carte","Carte","Carte satellite des témoins qu’elle voit"],["visites","Fiches de visite","Ses fiches (et les tiennes, selon ton choix)"],
+  ["croquis","Croquis","Plans cotés dans les fiches de visite"],["km","Kilométrage","Sa propre note de frais, séparée de la tienne"]];
+const MOD_DEF=["temoins","carte","visites"];
+const MOD_LBL=Object.fromEntries(MODS.map(([k,l])=>[k,l]));
+let USERS={},REQS={},admUnsubs=[],teamSig=null;
+function stopAdmin(){admUnsubs.forEach(u=>{try{u()}catch(e){}});admUnsubs=[];teamSig=null}
 function listenAdmin(){if(!isOwner()||!fdb||admUnsubs.length)return;
-  admUnsubs.push(fdb.collection("users").onSnapshot(s=>{USERS={};s.docs.forEach(d=>USERS[d.id]=d.data());if(curMod==="admin")renderAdmin()},e=>toast(errMsg(e,"Comptes indisponibles."))));
-  admUnsubs.push(fdb.collection("invites").onSnapshot(s=>{INVITES={};s.docs.forEach(d=>INVITES[d.id]=d.data());if(curMod==="admin")renderAdmin()},()=>{}))}
+  fdb.doc("config/team").get().then(d=>{const m=d.exists?(d.data().m||{}):{};TEAM=m;if(teamSig===null)teamSig=teamKey(m);syncTeam()}).catch(()=>{});
+  admUnsubs.push(fdb.collection("users").onSnapshot(s=>{USERS={};s.docs.forEach(d=>USERS[d.id]=d.data());syncTeam();if(curMod==="admin")renderAdmin()},e=>toast(errMsg(e,"Comptes indisponibles."))));
+  admUnsubs.push(fdb.collection("requests").onSnapshot(s=>{REQS={};reqOff=false;s.docs.forEach(d=>REQS[d.id]={...d.data(),uid:d.id});onReqs()},e=>{if(e?.code==="permission-denied"){reqOff=true;if(curMod==="admin")renderAdmin()}}))}
+let reqOff=false;
+/* noms des membres, lus par les comptes acceptés (« Ajouté par », témoins de toute l'équipe sauf les tiens) ; on garde aussi les anciens membres */
+const teamKey=m=>JSON.stringify(Object.keys(m).sort().map(k=>[k,m[k]]));
+function syncTeam(){if(!isOwner()||teamSig===null)return;const m={...TEAM};
+  Object.entries(USERS).forEach(([u,x])=>{m[u]=x.name||String(x.email||"").split("@")[0]||"Membre"});
+  const k=teamKey(m);if(k===teamSig)return;teamSig=k;TEAM=m;fdb.doc("config/team").set({m,updatedAt:Date.now()}).catch(()=>{teamSig=null})}
 const tsMs=v=>v==null?null:typeof v==="number"?v:v.toMillis?v.toMillis():null;
 const dateFr=ms=>ms?new Date(ms).toLocaleDateString("fr-FR"):"";
 function expTs(v){if(!v)return null;const d=new Date(v+"T23:59:59");return isNaN(d)?null:firebase.firestore.Timestamp.fromDate(d)}
 function isoDay(ms){if(!ms)return "";const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function appLink(){return location.origin+location.pathname.replace(/index\.html$/,"")}
-function accRows(){
-  const rows=Object.entries(USERS).map(([uid,u])=>({uid,email:u.email||"",name:u.name||"",role:u.role,modules:u.modules||[],expires:tsMs(u.expires),active:u.active!==false,lastSeen:tsMs(u.lastSeen),joined:true,visScope:u.visScope||"own",temScope:u.temScope||"all"}));
-  const known=new Set(rows.map(r=>r.email.toLowerCase()));
-  Object.entries(INVITES).forEach(([em,i])=>{if(!known.has(em))rows.push({uid:null,email:em,name:"",role:i.role,modules:i.modules||[],expires:tsMs(i.expires),active:true,lastSeen:null,joined:false,visScope:i.visScope||"own",temScope:i.temScope||"all"})});
-  const ord={owner:0,collab:1,reader:2};return rows.sort((a,b)=>(ord[a.role]??3)-(ord[b.role]??3)||a.email.localeCompare(b.email))}
-function stateOf(r){if(r.role==="owner")return ["Propriétaire","st-ok"];if(!r.joined)return ["Invité, pas encore connecté","st-warn"];if(!r.active)return ["Suspendu","st-bad"];if(r.expires&&r.expires<Date.now())return ["Expiré","st-old"];return ["Actif","st-ok"]}
+function ago(ms){if(!ms)return "";const s=(Date.now()-ms)/1000;if(s<60)return "à l’instant";if(s<3600)return "il y a "+Math.round(s/60)+" min";if(s<86400)return "il y a "+Math.round(s/3600)+" h";return "le "+dateFr(ms)}
+function initials(t){return (String(t||"").split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"·").toUpperCase()}
+function avatar(name,photo){return photo&&/^https:\/\/[\w.-]*googleusercontent\.com\//.test(photo)?h("img",{class:"av",src:photo,alt:"",referrerpolicy:"no-referrer"}):h("span",{class:"av",text:initials(name)})}
+function personName(uid){if(uid===ME.uid)return "Moi";const u=USERS[uid];return (u&&(u.name||u.email))||TEAM[uid]||"Sans nom"}
+
+/* ---------- demandes d'accès et notifications ---------- */
+let reqSeen=+(LS.get("vt_req_seen",0)||0);
+const pendingReqs=()=>Object.values(REQS).filter(r=>r.status==="pending"&&!USERS[r.uid]).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+function onReqs(){const p=pendingReqs();setNb("#nbAdm",p.length);
+  const fresh=p.filter(r=>(r.createdAt||0)>reqSeen);
+  if(fresh.length){reqSeen=Math.max(...fresh.map(r=>r.createdAt||0));LS.set("vt_req_seen",reqSeen);fresh.forEach(sysNotify);
+    toast(fresh.length>1?fresh.length+" nouvelles demandes d’accès à Valtera.":"Nouvelle demande d’accès : "+(fresh[0].name||fresh[0].email)+".")}
+  reqBarUpd();if(curMod==="admin")renderAdmin()}
+function reqBarUpd(){const b=$("#reqBar");if(!b)return;const p=isOwner()?pendingReqs():[];b.hidden=!p.length||curMod==="admin";
+  if(p.length)$("#reqBarTxt").replaceChildren(h("b",{text:p.length>1?p.length+" demandes d’accès":"Demande d’accès"}),h("span",{text:" : "+p.map(r=>r.name||r.email).join(", ")}))}
+function notifState(){if(!("Notification" in window))return "none";return Notification.permission}
+function sysNotify(r){if(notifState()!=="granted")return;const t="Valtera · demande d’accès",o={body:(r.name||r.email)+" ("+r.email+") demande l’accès à Valtera.",tag:"vt-req-"+r.uid,icon:"icons/icon-192.png",badge:"icons/favicon-32.png",data:{url:appLink()+"#admin"}};
+  const fb=()=>{try{new Notification(t,o)}catch(e){}};
+  try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration)navigator.serviceWorker.getRegistration().then(g=>g?g.showNotification(t,o):fb()).catch(fb);else fb()}catch(e){fb()}}
+function notifUi(){const b=$("#notifBtn"),n=$("#notifNote");if(!b)return;const st=notifState();
+  b.hidden=st==="granted"||st==="none";n.textContent=st==="granted"?"Notifications activées sur cet appareil : une alerte s’affiche à chaque nouvelle demande, même quand Valtera est en arrière-plan.":st==="denied"?"Notifications bloquées : autorise-les pour ce site dans les réglages du navigateur.":st==="none"?"Ce navigateur ne gère pas les notifications : la demande s’affiche dans Valtera.":"Active-les pour être prévenu sur ce téléphone à chaque nouvelle demande."}
+$("#notifBtn").onclick=async()=>{try{await Notification.requestPermission()}catch(e){}notifUi();if(notifState()==="granted")toast("Notifications activées sur cet appareil.")};
+$("#reqBarGo").onclick=()=>showMod("admin");
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.vt==="admin"&&isOwner())showMod("admin")});
+async function refuseReq(r,btn){if(btn.dataset.arm!=="1"){btn.dataset.arm="1";btn.classList.add("arm");btn.textContent="Confirmer le refus";return}
+  btn.disabled=true;try{await commitSoft(fdb.doc("requests/"+r.uid).update({status:"refused",decidedAt:Date.now()}));toast("Demande refusée : "+(r.name||r.email))}catch(e){toast(errMsg(e));btn.disabled=false}}
+async function clearReq(r,btn){btn.disabled=true;try{await commitSoft(fdb.doc("requests/"+r.uid).delete());toast("Effacée : cette personne peut refaire une demande.")}catch(e){toast(errMsg(e));btn.disabled=false}}
+
+/* ---------- écran Administration ---------- */
+function accOf(uid,u){return {uid,email:u.email||"",name:u.name||"",photo:u.photo||"",role:u.role,modules:modsOf(u),expires:tsMs(u.expires),active:u.active!==false,lastSeen:tsMs(u.lastSeen),
+  visScope:u.visScope||"own",temScope:u.temScope||"all",temFrom:u.temFrom||[],hideOwner:u.hideOwner===true,acceptedAt:tsMs(u.acceptedAt)||tsMs(u.createdAt)}}
+function stateOf(r){if(r.role==="owner")return ["Administrateur","st-ok"];if(!r.active)return ["Suspendu","st-bad"];if(r.expires&&r.expires<Date.now())return ["Expiré","st-old"];return ["Actif","st-ok"]}
+function temTxt(r){if(r.role==="owner")return "Tous, avec téléphones et contacts";
+  const hide=r.hideOwner?" · sans les tiens":"";
+  if(r.temScope==="own")return "Seulement ses témoins";
+  if(r.temScope==="some"){const ns=(r.temFrom||[]).filter(u=>u!==r.uid&&!(r.hideOwner&&u===ME.uid)).map(personName);return "Ses témoins"+(ns.length?" + "+ns.join(", "):"")}
+  return "Tous les témoins"+hide}
+const VIS_LBL={own:"tes fiches : aucune",shared:"tes fiches : celles que tu partages",all:"tes fiches : toutes"};
 function renderAdmin(){
-  if(!isOwner())return;
-  const rows=accRows(),T=$("#admTbl");T.innerHTML="";
+  if(!isOwner())return;notifUi();
+  /* demandes en attente */
+  const p=pendingReqs(),L=$("#reqList");L.innerHTML="";const nb=$("#reqNb");nb.hidden=!p.length;nb.textContent=p.length;
+  if(reqOff)L.append(h("p",{class:"rq-warn",text:"Les nouvelles règles de sécurité de Valtera ne sont pas encore publiées dans Firebase : les demandes d’accès ne peuvent pas encore arriver ici."}));
+  else if(!p.length)L.append(h("p",{class:"empty",text:"Aucune demande en attente. Quand une nouvelle personne se connecte à Valtera, sa demande arrive ici et tu es prévenu."}));
+  p.forEach(r=>L.append(h("div",{class:"req"},avatar(r.name||r.email,r.photo),
+    h("div",{class:"rq-id"},h("b",{text:r.name||r.email}),h("span",{class:"meta",text:r.email}),h("span",{class:"meta",text:"Demande "+ago(r.createdAt)})),
+    h("div",{class:"rq-acts"},h("button",{class:"btn sm bad ghost",type:"button",text:"Refuser",onclick:e=>refuseReq(r,e.currentTarget)}),
+      h("button",{class:"btn sm pri",type:"button",text:"Accepter",onclick:()=>openAccess({mode:"accept",uid:r.uid,email:r.email,name:r.name,photo:r.photo})})))));
+  const old=Object.values(REQS).filter(r=>(r.status==="refused"||r.status==="removed")&&!USERS[r.uid]);
+  $("#reqOld").hidden=!old.length;$("#reqOldN").textContent=old.length?"("+old.length+")":"";const OL=$("#reqOldList");OL.innerHTML="";
+  old.forEach(r=>OL.append(h("div",{class:"req old"},avatar(r.name||r.email,r.photo),h("div",{class:"rq-id"},h("b",{text:r.name||r.email}),h("span",{class:"meta",text:r.email+" · "+(r.status==="refused"?"refusée":"accès retiré")+" "+ago(r.decidedAt||r.createdAt)})),
+    h("div",{class:"rq-acts"},h("button",{class:"btn sm",type:"button",text:"Effacer",title:"Elle pourra refaire une demande",onclick:e=>clearReq(r,e.currentTarget)}),
+      h("button",{class:"btn sm",type:"button",text:"Accepter",onclick:()=>openAccess({mode:"accept",uid:r.uid,email:r.email,name:r.name,photo:r.photo})})))));
+  /* comptes */
+  const rows=Object.entries(USERS).map(([uid,u])=>accOf(uid,u)).sort((a,b)=>(a.role==="owner"?0:1)-(b.role==="owner"?0:1)||(a.name||a.email).localeCompare(b.name||b.email,"fr"));
   const byUid={},byUidV={};items.forEach(c=>{if(c.createdBy)byUid[c.createdBy]=(byUid[c.createdBy]||0)+1});visites.forEach(v=>{if(v.createdBy)byUidV[v.createdBy]=(byUidV[v.createdBy]||0)+1});
   $("#admCount").textContent=rows.length?rows.length+" compte"+(rows.length>1?"s":""):"";
-  T.append(h("thead",null,h("tr",null,...["Personne","Rôle","Accès","Jusqu’au","État","Témoins","Fiches","Dernière visite",""].map(l=>h("th",{"data-k":""},l)))));
-  const tb=h("tbody");
-  if(!rows.length)tb.append(h("tr",null,h("td",{colspan:9,style:"white-space:normal;color:var(--muted);padding:18px",text:"Aucun compte pour l’instant."})));
-  rows.forEach(r=>{const [st,cl]=stateOf(r);
-    const acts=r.role==="owner"?h("span",{class:"meta",text:"—"}):h("div",{class:"acts",style:"padding:0;flex-wrap:nowrap"},
-      r.uid?h("button",{class:"btn sm",type:"button",text:"Voir son travail",onclick:()=>showWork(r)}):null,
-      h("button",{class:"btn sm",type:"button",text:"Modifier",onclick:()=>openUser(r)}),
-      r.joined?h("button",{class:"btn sm",type:"button",text:r.active?"Suspendre":"Réactiver",onclick:e=>toggleActive(r,e.target)}):null);
-    tb.append(h("tr",{style:"cursor:default"},
-      h("td",{class:"wrap"},h("b",{text:r.name||r.email}),r.name?h("div",{class:"meta",text:r.email}):null),
-      h("td",{text:ROLE_LBL[r.role]||r.role||"—"}),
-      h("td",{class:"wrap",text:accessTxt(r)}),
-      h("td",{class:"num",text:r.role==="owner"?"—":(r.expires?dateFr(r.expires):"Sans limite")}),
-      h("td",null,h("span",{class:"chip "+cl,text:st})),
-      h("td",{class:"num r",text:r.uid?fmt(byUid[r.uid]||0):"—"}),
-      h("td",{class:"num r",text:r.uid?fmt(byUidV[r.uid]||0):"—"}),
-      h("td",{class:"num",text:r.lastSeen?dateFr(r.lastSeen):"—"}),
-      h("td",null,acts)))});
-  T.append(tb);
+  const A=$("#accList");A.innerHTML="";
+  if(!rows.length)A.append(h("p",{class:"empty",text:"Aucun compte pour l’instant."}));
+  rows.forEach(r=>{const [st,cl]=stateOf(r),own=r.role==="owner";
+    A.append(h("article",{class:"acc"+(own?" own":"")+(r.active?"":" off"),"data-uid":r.uid},
+      h("div",{class:"acc-h"},avatar(r.name||r.email,r.photo),h("div",{class:"rq-id"},h("b",{text:(r.name||r.email)+(r.uid===ME.uid?" (toi)":"")}),h("span",{class:"meta",text:r.email})),h("span",{class:"chip "+cl,text:st})),
+      h("div",{class:"acc-mods"},...(own?[h("span",{class:"mchip on",text:"Tous les modules + Administration"})]:MODS.map(([k,l])=>h("span",{class:"mchip"+(r.modules.includes(k)?" on":""),text:l})))),
+      h("dl",{class:"acc-dl"},h("dt",{text:"Témoins visibles"}),h("dd",{text:temTxt(r)}),
+        own?null:h("dt",{text:"Droits"}),own?null:h("dd",{text:[r.role==="reader"?"Consulte seulement":"Ajoute sans supprimer",r.modules.includes("visites")?VIS_LBL[r.visScope||"own"]:"",r.modules.includes("export")?"peut exporter":"",r.expires?"jusqu’au "+dateFr(r.expires):""].filter(Boolean).join(" · ")}),
+        h("dt",{text:"Activité"}),h("dd",{text:fmt(byUid[r.uid]||0)+" témoin"+((byUid[r.uid]||0)>1?"s":"")+" · "+fmt(byUidV[r.uid]||0)+" fiche"+((byUidV[r.uid]||0)>1?"s":"")+(r.lastSeen?" · vu "+ago(r.lastSeen):"")})),
+      own?null:h("div",{class:"acts acc-acts"},
+        h("button",{class:"btn sm pri",type:"button",text:"Modifier l’accès",onclick:()=>openAccess({mode:"edit",...r})}),
+        h("button",{class:"btn sm",type:"button",text:"Voir son travail",onclick:()=>showWork(r)}),
+        h("button",{class:"btn sm",type:"button",text:r.active?"Suspendre":"Réactiver",onclick:e=>toggleActive(r,e.currentTarget)}))))});
 }
-const VIS_LBL={own:"ne voit pas tes fiches",shared:"voit les fiches que tu partages",all:"voit toutes tes fiches"};
-function accessTxt(r){if(r.role==="owner")return "Tout";const vis=r.modules.includes("visites")&&r.role==="collab";
-  return [r.temScope==="own"?"Ses témoins seulement":"Tous les témoins",vis?"Visites ("+VIS_LBL[r.visScope||"own"]+")":"",r.modules.includes("export")?"export":""].filter(Boolean).join(" + ")}
 /* voir ce qu'une personne a ajouté : filtre « Ajouté par » sur les témoins et sur les fiches */
 function showWork(r){showMod("temoins");fillAuthorSel("#fBy",items);const e=$("#fBy");e.value=[...e.options].some(o=>o.value===r.uid)?r.uid:"";
   $("#filters").hidden=false;$("#fBtn").setAttribute("aria-expanded","true");shown=0;if(view==="map")mv=null;render();
   const vb=$("#visByF");if(vb){fillAuthorSel("#visByF",visites);vb.value=[...vb.options].some(o=>o.value===r.uid)?r.uid:""}
   toast("Témoins ajoutés par "+(r.name||r.email)+". Ses fiches : onglet Visites.")}
 async function toggleActive(r,btn){btn.disabled=true;
-  try{await commitSoft(fdb.doc("users/"+r.uid).update({active:!r.active}));toast(r.active?"Accès suspendu":"Accès réactivé")}catch(e){toast(errMsg(e))}btn.disabled=false}
-$("#invForm").addEventListener("submit",async e=>{e.preventDefault();
-  const email=$("#i_email").value.trim().toLowerCase();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$("#invNote").textContent="Adresse e-mail invalide.";return}
-  if(email===ME.email){$("#invNote").textContent="C’est ton propre compte.";return}
-  const mods=["temoins"].concat($("#i_m_visites").checked?["visites"]:[],$("#i_m_export").checked?["export"]:[]);
-  const inv={email,role:$("#i_role").value,modules:mods,expires:expTs($("#i_expires").value),visScope:$("#i_visScope").value,temScope:$("#i_temScope").value,invitedAt:Date.now()};
-  $("#invBtn").disabled=true;
-  try{await commitSoft(fdb.doc("invites/"+email).set(inv));
-    const link=appLink();
-    $("#invNote").replaceChildren("Invitation enregistrée pour ",h("b",{text:email}),". Envoie-lui le lien de Valtera ; il se connecte avec ce compte Google : ",h("span",{class:"num",text:link})," ",h("button",{class:"btn sm",type:"button",text:"Copier le lien",onclick:ev=>copyText(link,ev.target)}));
-    $("#i_email").value="";$("#i_expires").value="";$("#i_m_export").checked=false;$("#i_m_visites").checked=false;$("#i_visScope").value="own";$("#i_temScope").value="all"}
-  catch(err){$("#invNote").textContent=errMsg(err,"Invitation non enregistrée.")}
-  $("#invBtn").disabled=false});
+  try{await commitSoft(fdb.doc("users/"+r.uid).update({active:!r.active}));toast(r.active?"Accès suspendu : "+(r.name||r.email)+" ne voit plus rien.":"Accès réactivé")}catch(e){toast(errMsg(e))}btn.disabled=false}
+
+/* ---------- fenêtre « Accès » : accepter une demande ou modifier un compte ---------- */
 let uEdit=null,uDelArmed=false;
-function openUser(r){uEdit=r;uDelArmed=false;$("#uDel").classList.remove("arm");$("#uDel").textContent="Retirer l’accès";
-  $("#uTitle").textContent=r.name||r.email;$("#uMail").textContent=r.email+(r.joined?"":" · invitation en attente");
-  $("#u_role").value=r.role==="reader"?"reader":"collab";$("#u_export").checked=r.modules.includes("export");$("#u_visites").checked=r.modules.includes("visites");
-  $("#u_visScope").value=r.visScope||"own";$("#u_temScope").value=r.temScope||"all";
-  $("#u_expires").value=isoDay(r.expires);$("#u_active").checked=r.active;$("#u_activeL").hidden=!r.joined;$("#uNote").textContent="";
-  $("#uDlg").showModal()}
-$("#uSave").onclick=async()=>{const r=uEdit;if(!r)return;
-  const upd={role:$("#u_role").value,modules:["temoins"].concat($("#u_visites").checked?["visites"]:[],$("#u_export").checked?["export"]:[]),expires:expTs($("#u_expires").value),visScope:$("#u_visScope").value,temScope:$("#u_temScope").value};
-  $("#uSave").disabled=true;
-  try{const b=fdb.batch();
-    if(r.uid)b.update(fdb.doc("users/"+r.uid),{...upd,active:$("#u_active").checked});
-    if(INVITES[r.email]||!r.uid)b.set(fdb.doc("invites/"+r.email),{...(INVITES[r.email]||{email:r.email,invitedAt:Date.now()}),...upd});
-    await commitSoft(b.commit());$("#uDlg").close();toast("Accès mis à jour")}
+function openAccess(t){uEdit=t;uDelArmed=false;const acc=t.mode==="accept"?{role:"collab",modules:[...MOD_DEF],temScope:"own",temFrom:[],hideOwner:false,visScope:"own",expires:null,active:true}:t;
+  $("#uTitle").textContent=(t.mode==="accept"?"Accepter : ":"Accès : ")+(t.name||t.email);$("#uMail").textContent=t.email+(t.mode==="accept"?" · demande en attente":"");
+  const M=$("#uMods");M.innerHTML="";
+  MODS.forEach(([k,l,d])=>M.append(h("label",{class:"mtile"},h("input",{type:"checkbox","data-mod":k,checked:acc.modules.includes(k)||null}),h("span",null,h("b",{text:l}),h("small",{text:d})))));
+  M.append(h("div",{class:"mtile lock"},h("input",{type:"checkbox",disabled:true}),h("span",null,h("b",{text:"Administration"}),h("small",{text:"Toi seul, jamais pour les autres"}))));
+  $$("input[name=u_tem]").forEach(i=>i.checked=i.value===(acc.temScope||"own"));
+  const P=$("#uPpl");P.innerHTML="";
+  const ppl=[[ME.uid,"Moi ("+(ME.name||"administrateur")+")"],...Object.entries(USERS).filter(([u,x])=>u!==t.uid&&x.role!=="owner").map(([u,x])=>[u,x.name||x.email])];
+  ppl.forEach(([u,n])=>P.append(h("label",{class:"chk"},h("input",{type:"checkbox","data-uid":u,checked:(acc.temFrom||[]).includes(u)||null}),h("span",{text:n}))));
+  if(ppl.length===1)P.append(h("span",{class:"note",text:"Les autres personnes acceptées apparaîtront ici."}));
+  $("#u_hide").checked=!!acc.hideOwner;$("#u_role").value=acc.role==="reader"?"reader":"collab";$("#u_export").checked=acc.modules.includes("export");
+  $("#u_visScope").value=acc.visScope||"own";$("#u_expires").value=isoDay(acc.expires);$("#u_active").checked=acc.active!==false;$("#u_activeL").hidden=t.mode==="accept";
+  $("#uSave").textContent=t.mode==="accept"?"Accepter avec ces droits":"Enregistrer";
+  $("#uDel").textContent=t.mode==="accept"?"Refuser":"Retirer l’accès";$("#uDel").classList.remove("arm");$("#uNote").textContent="";
+  accSync();$("#uDlg").showModal();$("#uDlg").scrollTop=0}
+function accSync(){const sc=($$("input[name=u_tem]").find(i=>i.checked)||{}).value||"own",hide=$("#u_hide").checked;
+  $("#uPpl").hidden=sc!=="some";$("#u_hideL").hidden=sc==="own";
+  const mi=$("#uPpl input[data-uid='"+ME.uid+"']");if(mi){mi.disabled=hide;if(hide)mi.checked=false}
+  const rd=$("#u_role").value==="reader";["visites","croquis"].forEach(k=>{const i=$("#uMods input[data-mod="+k+"]");if(i){i.disabled=rd;i.closest(".mtile").classList.toggle("dis",rd)}});
+  const ck=$("#uMods input[data-mod=croquis]"),vi=$("#uMods input[data-mod=visites]");if(ck&&vi&&ck.checked&&!vi.checked)vi.checked=true;
+  $("#uVisL").hidden=rd||!(vi&&vi.checked);
+  const tm=$("#uMods input[data-mod=temoins]"),ca=$("#uMods input[data-mod=carte]");$("#uTemFs").classList.toggle("dim",!(tm&&tm.checked)&&!(ca&&ca.checked))}
+$("#uDlg").addEventListener("change",e=>{if(e.target.matches("input,select"))accSync()});
+$("#uMods").addEventListener("change",e=>{if(e.target.dataset.mod==="visites"&&!e.target.checked){const ck=$("#uMods input[data-mod=croquis]");if(ck)ck.checked=false}});
+function readAccess(){const rd=$("#u_role").value==="reader";
+  const mods=$$("#uMods input[data-mod]").filter(i=>i.checked&&!(rd&&(i.dataset.mod==="visites"||i.dataset.mod==="croquis"))).map(i=>i.dataset.mod);
+  if($("#u_export").checked)mods.push("export");
+  const sc=($$("input[name=u_tem]").find(i=>i.checked)||{}).value||"own",hide=$("#u_hide").checked&&sc!=="own";
+  const from=sc==="some"?$$("#uPpl input[data-uid]").filter(i=>i.checked&&!(hide&&i.dataset.uid===ME.uid)).map(i=>i.dataset.uid):[];
+  return {role:rd?"reader":"collab",modules:mods,temScope:sc,temFrom:from,hideOwner:hide,visScope:$("#u_visScope").value,expires:expTs($("#u_expires").value),av:2}}
+$("#uSave").onclick=async()=>{const t=uEdit;if(!t)return;const acc=readAccess(),b=$("#uSave");
+  if(!acc.modules.some(m=>MOD_LBL[m])){$("#uNote").textContent="Coche au moins un module.";return}
+  b.disabled=true;
+  try{const bt=fdb.batch();
+    if(t.mode==="accept"){bt.set(fdb.doc("users/"+t.uid),{email:t.email,name:t.name||"",photo:t.photo||"",...acc,active:true,createdAt:Date.now(),acceptedAt:Date.now(),lastSeen:null});
+      bt.set(fdb.doc("requests/"+t.uid),{...(REQS[t.uid]||{uid:t.uid,email:t.email,name:t.name||""}),status:"accepted",decidedAt:Date.now()})}
+    else bt.update(fdb.doc("users/"+t.uid),{...acc,active:$("#u_active").checked});
+    await commitSoft(bt.commit());$("#uDlg").close();
+    toast(t.mode==="accept"?"Accès accordé à "+(t.name||t.email)+" : "+acc.modules.filter(m=>MOD_LBL[m]).map(m=>MOD_LBL[m]).join(", ")+".":"Accès mis à jour : la personne le voit tout de suite.")}
   catch(e){$("#uNote").textContent=errMsg(e)}
-  $("#uSave").disabled=false};
-$("#uDel").onclick=async()=>{const r=uEdit;if(!r)return;
-  if(!uDelArmed){uDelArmed=true;$("#uDel").classList.add("arm");$("#uDel").textContent="Confirmer : retirer l’accès";return}
-  try{const b=fdb.batch();if(r.uid)b.delete(fdb.doc("users/"+r.uid));b.delete(fdb.doc("invites/"+r.email));await commitSoft(b.commit());$("#uDlg").close();toast("Accès retiré. Ses témoins restent dans Valtera.")}
+  b.disabled=false};
+$("#uDel").onclick=async()=>{const t=uEdit;if(!t)return;
+  if(!uDelArmed){uDelArmed=true;$("#uDel").classList.add("arm");$("#uDel").textContent=t.mode==="accept"?"Confirmer le refus":"Confirmer : retirer l’accès";return}
+  try{const b=fdb.batch(),rq=REQS[t.uid]||{uid:t.uid,email:t.email,name:t.name||"",createdAt:Date.now()};
+    if(t.mode==="accept")b.set(fdb.doc("requests/"+t.uid),{...rq,status:"refused",decidedAt:Date.now()});
+    else{b.delete(fdb.doc("users/"+t.uid));b.set(fdb.doc("requests/"+t.uid),{...rq,status:"removed",decidedAt:Date.now()})}
+    await commitSoft(b.commit());$("#uDlg").close();toast(t.mode==="accept"?"Demande refusée.":"Accès retiré. Ses témoins restent dans Valtera.")}
   catch(e){$("#uNote").textContent=errMsg(e)}};
 /* ===================== module Fiches de visite ===================== */
 let visRO=false,visSrc={},visUnsubs=[];
 let visites=[],visEditing=null,visPhotos=[],visRefs=[],visRefsM=[],visDelArmed=false,visQ="",visUnsub=null;
 function canVisites(){return isOwner()||(ME.modules.includes("visites")&&ME.role==="collab")}
+/* croquis : module à part, rangés hors de la fiche (visites_plans/{id de la fiche}) pour que le serveur puisse les refuser à qui n'a pas le module */
+function canCroquis(){return isOwner()||(canVisites()&&ME.modules.includes("croquis"))}
+const PLANS={},plCol=()=>fdb.collection("visites_plans");let plUnsub=null;
+function plansCached(v){if(!v||!canCroquis())return [];if(v.id&&PLANS[v.id])return PLANS[v.id];return Array.isArray(v.plans)?v.plans:[]}
+const nPlansOf=v=>v?(v.nPlans!=null?v.nPlans:Array.isArray(v.plans)?v.plans.length:0):0;
+async function plansFor(v){if(!v||!canCroquis())return [];if(Array.isArray(v.plans))return v.plans;if(v.id&&PLANS[v.id])return PLANS[v.id];
+  if(!v.id||!nPlansOf(v))return [];try{const d=await plCol().doc(v.id).get();PLANS[v.id]=d.exists?(d.data().plans||[]):[]}catch(e){PLANS[v.id]=[]}return PLANS[v.id]}
+/* règles vt-v36 publiées ? (le propriétaire peut lire « requests » seulement avec elles). Sinon : croquis gardés dans la fiche, comme avant. */
+let RULES36=null;
+async function rulesV36(){if(RULES36!==null||!isOwner())return RULES36!==false;
+  try{await fdb.collection("requests").limit(1).get();RULES36=true}catch(e){if(e?.code==="permission-denied")RULES36=false}return RULES36!==false}
+/* une seule fois par fiche : les croquis enregistrés dans l'ancienne fiche passent dans visites_plans (même transaction, rien ne se perd) */
+let plMig=false;
+async function migratePlans(){if(plMig||!isOwner()||!navigator.onLine)return;const todo=visites.filter(v=>Array.isArray(v.plans));if(!todo.length)return;plMig=true;
+  if(!(await rulesV36())){plMig=false;return}
+  for(const v of todo){try{await fdb.runTransaction(async t=>{const r=visCol().doc(v.id),d=await t.get(r);if(!d.exists)return;const x=d.data();if(!Array.isArray(x.plans))return;
+    const {plans,...rest}=x;t.set(plCol().doc(v.id),{plans,createdBy:x.createdBy||ME.uid,updatedAt:Date.now()});t.set(r,{...rest,nPlans:plans.length})})}catch(e){}}
+  plMig=false}
 const CH={on:["Oui","Non"],bmf:["B","M","F"]};
 const TYPO_SUB={"Maison":["Unifamiliale","Multifamiliale"],"Villa":["Isolée","En bande","Jumelée"],"Local commercial":["Avec accès rue","Sans accès rue"]};
 const SEC_BIEN=[
@@ -1266,10 +1377,11 @@ function visMerge(){const m=new Map();["owner","mine"].forEach(k=>(visSrc[k]||[]
 /* le propriétaire voit toutes les fiches ; les autres voient les leurs, plus celles du propriétaire si l'accès le permet (vérifié par le serveur) */
 function listenVisites(){if(visUnsub||!canVisites()||!fdb)return;
   const sub=(k,q,main)=>q.onSnapshot(s=>{visSrc[k]=s.docs.map(d=>({...d.data(),id:d.id}));visMerge();
-    if(main&&!s.metadata.fromCache){if(isOwner())ensureVisCounter().then(fixVisRefs);else fixVisRefs()}},
+    if(main&&!s.metadata.fromCache){if(isOwner()){ensureVisCounter().then(fixVisRefs);migratePlans()}else fixVisRefs()}},
     e=>{if(main)toast(errMsg(e,"Fiches de visite indisponibles."));else{delete visSrc[k];visMerge()}});
   visSrc={};visUnsubs=[sub("mine",isOwner()?visCol():visCol().where("createdBy","==",ME.uid),true)];
-  visUnsub=()=>{visUnsubs.forEach(u=>{try{u()}catch(e){}});visUnsubs=[];visSrc={}};
+  if(canCroquis())visUnsubs.push((isOwner()?plCol():plCol().where("createdBy","==",ME.uid)).onSnapshot(s=>{s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PLANS[ch.doc.id];else PLANS[ch.doc.id]=ch.doc.data().plans||[]})},()=>{}));
+  visUnsub=()=>{visUnsubs.forEach(u=>{try{u()}catch(e){}});visUnsubs=[];visSrc={};Object.keys(PLANS).forEach(k=>delete PLANS[k])};
   if(!isOwner()&&(ME.visScope==="all"||ME.visScope==="shared"))fdb.doc("config/owner").get().then(d=>{const ou=d.exists?d.data().uid:null;if(!ou||!visUnsub||ou===ME.uid)return;
     let q=visCol().where("createdBy","==",ou);if(ME.visScope==="shared")q=q.where("shared","==",true);visUnsubs.push(sub("owner",q,false))}).catch(()=>{})}
 function stopVisites(){if(visUnsub){try{visUnsub()}catch(e){}visUnsub=null}}
@@ -1303,7 +1415,7 @@ function renderVisites(){
         h("div",{class:"vt",text:visTitle(v)}),
         v.dossier?h("div",{class:"meta",text:"Dossier "+v.dossier}):null,
         h("div",{class:"vloc"},ic("pin",14),h("span",{text:visAddr(v)||"Adresse à compléter"})),
-        h("div",{class:"meta",text:[v.visiteur,v.valeur?fmt(v.valeur)+" DH":"",refCountTxt(v),(v.plans||[]).length?(v.plans.length+" croquis"):""].filter(Boolean).join(" · ")}),
+        h("div",{class:"meta",text:[v.visiteur,v.valeur?fmt(v.valeur)+" DH":"",refCountTxt(v),canCroquis()&&nPlansOf(v)?(nPlansOf(v)+" croquis"):""].filter(Boolean).join(" · ")}),
         h("div",{class:"acts"},h("button",{class:"btn sm",type:"button",onclick:e=>{e.stopPropagation();downloadVisitePdf(v,e.currentTarget)}},ic("download",14),"PDF")))))})}
 $("#visSearch").addEventListener("input",e=>{visQ=e.target.value;renderVisites()});
 $("#visKindF").addEventListener("change",renderVisites);$("#visByF").addEventListener("change",renderVisites);
@@ -1399,7 +1511,7 @@ function openVisite(v,preset){
   $("#visSave").hidden=visRO;$("#visDoneL").hidden=visRO;if(visRO)$("#visTemoin").hidden=true;
   $("#visSharedL").hidden=!isOwner();$("#visShared").checked=!!d.shared;
   if(visRO){$("#visNote").textContent="Fiche de "+(v.byName||"l’équipe")+" : lecture seule.";$("#visSigHint").textContent=""}
-  ckMount(d);
+  if(canCroquis())ckMount(d);else{$("#ckFs")?.remove();visPlans=[]}
   updSigHint();
   $("#visDlg").showModal();$("#visDlg").scrollTop=0;
   if(!v&&!d.gps)visGpsMe(true);
@@ -1407,19 +1519,24 @@ function openVisite(v,preset){
 function readVisite(){
   const o={kind:visKind};fieldsOf().forEach(([k,l,type])=>{if(type==="chips")o[k]=getChips(k);else if(type==="multi")o[k]=getChips(k,true);else{const e=$("#v_"+k);if(!e)return;const val=e.value.trim();o[k]=type==="num"?(val===""?null:(SURF_KEYS.has(k)?surfIn(val):numIn(val))):val}});
   o.gps=$("#v_gps").value.trim();const g=coordsFrom(o.gps);if(g)o.gps=gpsStr(g);
-  if(visKind==="bien")o.pieces=readRooms();if(visKind==="avancement")o.lots=readLots();if($("#vRefTbl"))o.refsM=readRefsM().filter(r=>!refEmpty(r));o.refs=[...visRefs];o.photos=[...visPhotos];o.plans=JSON.parse(JSON.stringify(visPlans||[]));o.status=$("#visDone").checked?"terminee":"brouillon";o.shared=isOwner()?$("#visShared").checked:!!visEditing?.shared;return o}
-$("#visSave").onclick=async()=>{const o=readVisite(),base=visEditing,b=$("#visSave");
+  if(visKind==="bien")o.pieces=readRooms();if(visKind==="avancement")o.lots=readLots();if($("#vRefTbl"))o.refsM=readRefsM().filter(r=>!refEmpty(r));o.refs=[...visRefs];o.photos=[...visPhotos];o.plans=canCroquis()?JSON.parse(JSON.stringify(visPlans||[])):[];o.status=$("#visDone").checked?"terminee":"brouillon";o.shared=isOwner()?$("#visShared").checked:!!visEditing?.shared;return o}
+$("#visSave").onclick=async()=>{const {plans,...o}=readVisite(),base=visEditing,b=$("#visSave");
   if(o.gps&&!coordsFrom(o.gps)){$("#visNote").textContent="Coordonnées illisibles : écris « latitude, longitude »."; return}
   const id=base?.id||("v"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-  const doc={...o,ref:base?.ref||"",createdBy:base?.createdBy||ME.uid,byName:base?base.byName||"":ME.name,createdAt:base?.createdAt||Date.now(),updatedAt:Date.now()};
+  const ck=canCroquis()&&(typeof visPlansReady==="undefined"||visPlansReady),pl=JSON.parse(JSON.stringify(plans||[]));
+  const doc={...o,ref:base?.ref||"",createdBy:base?.createdBy||ME.uid,byName:base?base.byName||"":ME.name,createdAt:base?.createdAt||Date.now(),updatedAt:Date.now(),nPlans:ck?pl.length:nPlansOf(base)};
   b.disabled=true;
-  try{const st=await commitSoft(visCol().doc(id).set(JSON.parse(JSON.stringify(doc))));if(!doc.ref&&navigator.onLine)assignVisRef(id).catch(()=>{});
+  try{const sep=await rulesV36();if(ck&&!sep)doc.plans=pl;
+    const bt=fdb.batch();bt.set(visCol().doc(id),JSON.parse(JSON.stringify(doc)));
+    if(ck&&sep&&(pl.length||nPlansOf(base)))bt.set(plCol().doc(id),{plans:pl,createdBy:doc.createdBy,updatedAt:Date.now()});
+    if(ck)PLANS[id]=pl;
+    const st=await commitSoft(bt.commit());if(!doc.ref&&navigator.onLine)assignVisRef(id).catch(()=>{});
     $("#visDlg").close();toast(st==="queued"?"Fiche enregistrée sur l’appareil : envoi au retour du réseau.":"Fiche de visite enregistrée")}
   catch(e){$("#visNote").textContent=errMsg(e)}
   b.disabled=false};
 $("#visDel").onclick=async()=>{if(!visEditing||!isOwner())return;
   if(!visDelArmed){visDelArmed=true;$("#visDel").classList.add("arm");$("#visDel").textContent="Confirmer la suppression";return}
-  try{const b=fdb.batch();b.delete(visCol().doc(visEditing.id));(visEditing.photos||[]).forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());$("#visDlg").close();toast("Fiche supprimée")}
+  try{const b=fdb.batch();b.delete(visCol().doc(visEditing.id));if(nPlansOf(visEditing)||PLANS[visEditing.id])b.delete(plCol().doc(visEditing.id));(visEditing.photos||[]).forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());$("#visDlg").close();toast("Fiche supprimée")}
   catch(e){$("#visNote").textContent=errMsg(e)}};
 function chooseKind(preset){$("#kindDlg").showModal();$("#kindDlg").dataset.preset=JSON.stringify(preset||{})}
 $$("#kindDlg .kindopt").forEach(b=>b.onclick=()=>{let p={};try{p=JSON.parse($("#kindDlg").dataset.preset||"{}")}catch(e){}$("#kindDlg").close();openVisite(null,{...p,kind:b.dataset.kind});if(p.gps)autoPlace()});
@@ -1897,7 +2014,7 @@ async function doLogin(){const b=$("#loginBtn");b.disabled=true;$("#gateMsg").te
   b.disabled=false}
 $("#loginBtn").onclick=doLogin;
 $("#switchBtn").onclick=()=>logout();
-async function logout(){stopListen();online=false;ME.uid=null;ME.role=null;
+async function logout(){stopListen();stopGateWatch();if(meUnsub){try{meUnsub()}catch(e){}meUnsub=null}online=false;ME.uid=null;ME.role=null;
   try{localStorage.removeItem("vt_me");localStorage.removeItem("mc_sel");localStorage.removeItem("mc_etude")}catch(e){}
   try{await auth.signOut()}catch(e){}
   try{await fdb.terminate();await fdb.clearPersistence()}catch(e){}
@@ -1905,6 +2022,26 @@ async function logout(){stopListen();online=false;ME.uid=null;ME.role=null;
 $("#mLogout").onclick=()=>{closeMenu();logout()};
 const IN_APP=(()=>{try{if(document.referrer.startsWith("android-app://"))sessionStorage.setItem("vt_app","1");return sessionStorage.getItem("vt_app")==="1"}catch(e){return false}})();
 $("#mApk").hidden=$("#gateApk").hidden=IN_APP;$("#mApk").onclick=()=>{closeMenu();location.href="download/valtera.apk"};
+/* ---------- accès : demande → validation par le propriétaire → modules et portées ---------- */
+let meUnsub=null,gateUnsubs=[];
+function stopGateWatch(){gateUnsubs.forEach(f=>{try{f()}catch(e){}});gateUnsubs=[]}
+const ACC_KEYS=["role","modules","expires","active","visScope","temScope","temFrom","hideOwner"];
+function accSig(d){return JSON.stringify(ACC_KEYS.map(k=>k==="expires"?tsMs(d[k]):d[k]??null))}
+/* anciens comptes (avant vt-v36) : la carte faisait partie des témoins */
+function modsOf(d){const m=[...(d.modules||[])];if(!d.av&&m.includes("temoins")&&!m.includes("carte"))m.push("carte");return m}
+function firstMod(){return ["temoins","carte","visites","km"].find(m=>m==="temoins"?canTem():m==="carte"?canMap():m==="visites"?canVisites():canKm())||"none"}
+function applyAccess(d){ME.role=d.role;ME.modules=modsOf(d);ME.expires=tsMs(d.expires);ME.visScope=d.visScope||"own";ME.temScope=d.temScope||"all";ME.temFrom=d.temFrom||[];ME.hideOwner=d.hideOwner===true}
+function gateReq(kind,u){const g=$("#gateReq");if(!g)return;g.hidden=false;
+  const T={pending:["Demande envoyée","En attente de validation par l’administrateur. Dès qu’il l’accepte, Valtera s’ouvre ici tout seul."],
+    refused:["Demande refusée","L’administrateur n’a pas accepté cette demande d’accès."],
+    removed:["Accès retiré","L’administrateur a retiré ton accès à Valtera."]}[kind];
+  g.className="gate-req k-"+kind;
+  g.replaceChildren(h("div",{class:"gr-ic",text:kind==="pending"?"⏳":kind==="refused"?"✕":"—"}),h("div",null,h("b",{text:T[0]}),h("p",{text:T[1]}),h("p",{class:"gr-acct",text:(u.displayName?u.displayName+" · ":"")+(u.email||"")})))}
+function hideGateReq(){const g=$("#gateReq");if(g)g.hidden=true}
+async function waitForAccept(u,rq){
+  stopGateWatch();showGate("denied","");gateReq(rq.status||"pending",u);
+  gateUnsubs.push(fdb.doc("users/"+u.uid).onSnapshot(s=>{if(s.exists){stopGateWatch();hideGateReq();showGate("wait","Demande acceptée : ouverture de Valtera…");resolveAccess(u).catch(e=>showGate("denied",errMsg(e)))}},()=>{}));
+  gateUnsubs.push(fdb.doc("requests/"+u.uid).onSnapshot(s=>{if(s.exists)gateReq(s.data().status||"pending",u)},()=>{}))}
 async function resolveAccess(u){
   ME.uid=u.uid;ME.email=(u.email||"").toLowerCase();ME.name=u.displayName||ME.email;
   let d=null;const uref=fdb.doc("users/"+u.uid);
@@ -1912,23 +2049,42 @@ async function resolveAccess(u){
   catch(e){const c=LS.get("vt_me",null);if(c&&c.uid===u.uid)d=c;else throw e}
   if(!d){
     if(!navigator.onLine){showGate("denied","La première connexion demande internet : réessaie avec du réseau.");return}
-    let inv=null;try{const s=await fdb.doc("invites/"+ME.email).get();inv=s.exists?s.data():null}catch(e){}
-    const base={email:ME.email,name:ME.name,active:true,createdAt:Date.now(),lastSeen:Date.now()};
-    try{
-      if(inv){d={...base,role:inv.role,modules:inv.modules||[],expires:inv.expires??null,visScope:inv.visScope||"own",temScope:inv.temScope||"all"};await uref.set(d)}
-      else{d={...base,role:"owner",modules:["temoins","export"],expires:null};await uref.set(d)}
-    }catch(e){if(e?.code==="permission-denied"){showGate("denied","Le compte "+ME.email+" n’a pas accès à Valtera. Demande une invitation à l’administrateur, puis reconnecte-toi.");return}throw e}
+    let rq=null;try{const s=await fdb.doc("requests/"+u.uid).get();rq=s.exists?s.data():null}catch(e){}
+    if(rq){await waitForAccept(u,rq);return}
+    /* tout premier compte du propriétaire : le serveur ne l'accepte que pour son adresse */
+    try{d={email:ME.email,name:ME.name,active:true,createdAt:Date.now(),lastSeen:Date.now(),role:"owner",modules:["temoins","carte","visites","croquis","km","export"],expires:null,av:2};await uref.set(d)}
+    catch(e){if(e?.code!=="permission-denied")throw e;d=null}
+    if(!d){rq={uid:u.uid,email:ME.email,name:String(ME.name||"").slice(0,120),photo:String(u.photoURL||"").slice(0,600),status:"pending",createdAt:Date.now()};
+      try{await fdb.doc("requests/"+u.uid).set(rq)}catch(e){showGate("denied",e?.code==="permission-denied"?"Le compte "+ME.email+" n’a pas encore accès à Valtera et la demande n’a pas pu être envoyée : réessaie plus tard ou contacte l’administrateur.":errMsg(e,"Demande d’accès impossible pour le moment : réessaie."));return}
+      await waitForAccept(u,rq);return}
   }
+  hideGateReq();stopGateWatch();
   const exp=tsMs(d.expires);
   if(d.role!=="owner"&&d.active===false){showGate("denied","Ton accès à Valtera est suspendu. Contacte l’administrateur.");return}
   if(d.role!=="owner"&&exp&&exp<Date.now()){showGate("denied","Ton accès à Valtera a pris fin le "+dateFr(exp)+". Contacte l’administrateur.");return}
-  ME.role=d.role;ME.modules=d.modules||[];ME.expires=exp;ME.visScope=d.visScope||"own";ME.temScope=d.temScope||"all";
-  LS.set("vt_me",{uid:u.uid,email:ME.email,role:d.role,modules:ME.modules,expires:exp,active:d.active!==false,visScope:ME.visScope,temScope:ME.temScope});
+  applyAccess(d);
+  if(d.role!=="owner"){try{const o=await fdb.doc("config/owner").get();ME.ownerUid=o.exists?o.data().uid:null}catch(e){}
+    try{const t=await fdb.doc("config/team").get();TEAM=t.exists?(t.data().m||{}):{}}catch(e){}}
+  else ME.ownerUid=u.uid;
+  LS.set("vt_me",{uid:u.uid,email:ME.email,role:d.role,modules:d.modules||[],av:d.av||0,expires:exp,active:d.active!==false,visScope:ME.visScope,temScope:ME.temScope,temFrom:ME.temFrom,hideOwner:ME.hideOwner});
   if(d.role==="owner")fdb.doc("config/owner").set({uid:u.uid,name:ME.name}).catch(()=>{});
   uref.update({lastSeen:Date.now(),name:ME.name}).catch(()=>{});
   online=true;hideGate();applyRoleUi();agRole();listen();updateAcct();if(isOwner())listenAdmin();
+  if(!canSeeTem()||curMod==="none")showMod(firstMod());
+  if(isOwner()&&/admin/.test(location.hash))showMod("admin");
+  watchMe(u,d);
   if(exp&&exp-Date.now()<7*864e5)toast("Ton accès prend fin le "+dateFr(exp)+".");
 }
+/* changement d'accès en direct (modules, portée, suspension, retrait) */
+function watchMe(u,d0){if(meUnsub){try{meUnsub()}catch(e){}meUnsub=null}if(isOwner())return;let sig=accSig(d0);
+  meUnsub=fdb.doc("users/"+u.uid).onSnapshot(s=>{
+    if(!s.exists){meUnsub&&meUnsub();meUnsub=null;stopListen();online=false;LS.set("vt_me",null);
+      fdb.doc("requests/"+u.uid).get().then(r=>waitForAccept(u,r.exists?r.data():{status:"removed"})).catch(()=>{showGate("denied","");gateReq("removed",u)});return}
+    const d=s.data(),ns=accSig(d);if(ns===sig)return;sig=ns;
+    if(d.active===false||(tsMs(d.expires)&&tsMs(d.expires)<Date.now())){stopListen();online=false;showGate("denied",d.active===false?"Ton accès à Valtera est suspendu. Contacte l’administrateur.":"Ton accès à Valtera a pris fin.");return}
+    applyAccess(d);LS.set("vt_me",{...(LS.get("vt_me",{})||{}),role:d.role,modules:d.modules||[],av:d.av||0,visScope:ME.visScope,temScope:ME.temScope,temFrom:ME.temFrom,hideOwner:ME.hideOwner});
+    if(!$("#gate").hidden){online=true;hideGate()}
+    applyRoleUi();listen();updateAcct();if(curMod==="km"&&!canKm())showMod(firstMod());toast("Ton accès a été mis à jour par l’administrateur.")},()=>{})}
 async function boot(){
   buildStatic();applyRoleUi();render();window.__vtBooted=true;
   if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
@@ -1936,7 +2092,7 @@ async function boot(){
   await enablePersist();
   showGate("wait","Ouverture de Valtera…");
   auth.onAuthStateChanged(async u=>{
-    if(!u){stopListen();online=false;ME.uid=null;ME.role=null;applyRoleUi();showGate("login");return}
+    if(!u){stopListen();stopGateWatch();online=false;ME.uid=null;ME.role=null;applyRoleUi();hideGateReq();showGate("login");return}
     showGate("wait","Vérification de ton accès…");
     try{await resolveAccess(u)}catch(e){showGate("denied",errMsg(e,"Vérification impossible pour le moment : réessaie."))}
   });
@@ -1966,7 +2122,7 @@ function setUser(){const nm=(ME&&(ME.name||ME.email))||"";const u=$("#uName"),a=
 window.addEventListener("resize",()=>{clearTimeout(window.__vtRs);window.__vtRs=setTimeout(syncTabs,120)});
 
 /* ===================== « Ajouté par » ===================== */
-function authorName(uid,x){if(uid===ME.uid)return "Moi";return (typeof USERS!=="undefined"&&USERS[uid]&&USERS[uid].name)||x.byName||x.visiteur||"Sans nom"}
+function authorName(uid,x){if(uid===ME.uid)return "Moi";return (typeof USERS!=="undefined"&&USERS[uid]&&USERS[uid].name)||(typeof TEAM!=="undefined"&&TEAM[uid])||x.byName||x.visiteur||"Sans nom"}
 function fillAuthorSel(sel,list){const e=$(sel);if(!e)return;const m=new Map();list.forEach(x=>{if(x.createdBy&&!m.has(x.createdBy))m.set(x.createdBy,authorName(x.createdBy,x))});
   const others=[...m].filter(([u])=>u!==ME.uid).sort((a,b)=>a[1].localeCompare(b[1],"fr"));const cur=e.value;
   (e.closest("label")||e).hidden=!others.length;
@@ -2421,7 +2577,11 @@ function ckOpen(idx,ro){try{const k=LS.get("vt_ck_kp",null);CK.kp=k==null?CK_COA
 function ckSyncToggles(){$("#ckOrtho").textContent=CK.ortho?"Ortho "+CK.ortho+"°":"Angle libre";$("#ckOrtho").classList.toggle("on",!!CK.ortho);
   $("#ckSnapB").classList.toggle("on",CK.snap);$("#ckGridB").classList.toggle("on",CK.grid);$("#ckDimsB").classList.toggle("on",CK.dims);const tb=$("#ckTotB");if(tb)tb.classList.toggle("on",!!CK.plan&&CK.plan.tot!==false)}
 async function ckPersist(okMsg){
-  if(visEditing?.id&&!visRO){try{const st=await commitSoft(visCol().doc(visEditing.id).update({plans:JSON.parse(JSON.stringify(visPlans)),updatedAt:Date.now()}));visEditing.plans=JSON.parse(JSON.stringify(visPlans));
+  if(!visPlansReady){toast("Les croquis de la fiche se chargent encore : réessaie dans un instant.");return false}
+  if(visEditing?.id&&!visRO){try{const pl=JSON.parse(JSON.stringify(visPlans)),b=fdb.batch();
+      if(await rulesV36()){b.update(visCol().doc(visEditing.id),{nPlans:pl.length,updatedAt:Date.now()});b.set(plCol().doc(visEditing.id),{plans:pl,createdBy:visEditing.createdBy||ME.uid,updatedAt:Date.now()})}
+      else b.update(visCol().doc(visEditing.id),{plans:pl,nPlans:pl.length,updatedAt:Date.now()});
+      const st=await commitSoft(b.commit());PLANS[visEditing.id]=pl;visEditing.nPlans=pl.length;
       toast(st==="queued"?"Croquis enregistré sur l’appareil : envoi au retour du réseau.":okMsg);return true}catch(e){toast(errMsg(e,"Croquis gardé dans la fiche : enregistre la fiche."));return false}}
   toast("Croquis gardé dans la fiche : enregistre la fiche pour le garder.");return true}
 async function ckSave(){if(!CK.plan||CK.ro)return;ckEndWall();CK.plan.name=$("#ckName").value.trim()||"Croquis";CK.plan.updatedAt=Date.now();
@@ -2435,7 +2595,10 @@ function ckMount(d){const B=$("#visBody");if(!B)return;$("#ckFs")?.remove();
   B.append(h("fieldset",{id:"ckFs",class:"ckfs"},h("legend",{text:"Croquis et plans"}),
     h("p",{class:"note",text:"Dessine le plan coté du bien : murs, portes, fenêtres, escaliers et cotes. Les longueurs et les surfaces des pièces s’affichent toutes seules, et chaque croquis s’ajoute au PDF de la fiche."}),
     h("div",{class:"cklist",id:"ckList"}),h("div",null,h("button",{type:"button",class:"btn",id:"ckAdd",onclick:()=>ckOpen(-1,false),text:"+ Nouveau croquis"}))));
-  visPlans=JSON.parse(JSON.stringify(d?.plans||[]));renderCkList()}
+  visPlans=JSON.parse(JSON.stringify(plansCached(d)));visPlansReady=true;renderCkList();
+  if(d&&d.id&&!Array.isArray(d.plans)&&!PLANS[d.id]&&nPlansOf(d)){const id=d.id;visPlansReady=false;$("#ckList").replaceChildren(h("span",{class:"note",text:"Chargement des croquis…"}));$("#ckAdd").hidden=true;
+    plansFor(d).then(p=>{if(visEditing&&visEditing.id===id){visPlans=JSON.parse(JSON.stringify(p));visPlansReady=true;renderCkList()}})}}
+let visPlansReady=true;
 function renderCkList(){const L=$("#ckList");if(!L)return;L.innerHTML="";
   visPlans.forEach((p,i)=>{const n=(p.items||[]).filter(x=>x.t==="wall").length,area=(p.items||[]).filter(x=>x.t==="wall"&&x.closed&&x.pts.length>2).reduce((s,x)=>s+ckArea(x.pts),0);
     const card=h("button",{type:"button",class:"ckopen",onclick:()=>ckOpen(i,visRO)});const th=h("div",{class:"ckthumb"});
@@ -2445,7 +2608,7 @@ function renderCkList(){const L=$("#ckList");if(!L)return;L.innerHTML="";
     L.append(h("div",{class:"ckcard"},card,visRO?null:h("div",{class:"ckacts"},h("button",{type:"button",class:"linkbtn",text:"Dupliquer",onclick:()=>ckDup(i)}),h("button",{type:"button",class:"linkbtn",text:"Supprimer",onclick:e=>ckDelPlan(i,e.currentTarget)}))))});
   const add=$("#ckAdd");if(add)add.hidden=visRO}
 /* ---------- croquis dans le PDF de la fiche ---------- */
-async function addPlansToPdf(doc,v){const ps=(v.plans||[]).filter(p=>(p.items||[]).length);for(const p of ps){
+async function addPlansToPdf(doc,v){const ps=(await plansFor(v)).filter(p=>(p.items||[]).length);for(const p of ps){
   const img=await ckPng(p,2000,ckMeta(p.name,v));if(!img)continue;
   const land=img.W>img.H;doc.addPage("a4",land?"landscape":"portrait");const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),m=10;
   const r=Math.min((pw-2*m)/img.W,(ph-2*m)/img.H),w=img.W*r,hh=img.H*r;doc.addImage(img.url,"PNG",(pw-w)/2,m,w,hh)}}
@@ -2623,7 +2786,8 @@ function priceSmart(k,raw){const r=priceIn(raw);if(!r)return false;const ret=ret
 
 
 /* ===================== kilométrage : note de frais kilométrique (propriétaire seulement) ===================== */
-/* Données : km_trajets, km_pleins, km_carte, km_config/settings, km_config/history — règles Firestore : propriétaire seulement. */
+/* Données du propriétaire : km_trajets, km_pleins, km_carte, km_config/settings, km_config/history (lui seul).
+   Une autre personne qui a le module : les mêmes collections sous kmu/{uid}/ (à elle seule ; le propriétaire peut lire). */
 const KM_DEF={nom:"",cv:6,indice:1.4,conso:6.5,prix:15.9};
 const KM_MFR=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 const kmP2=n=>String(n).padStart(2,"0");
@@ -2742,19 +2906,19 @@ function kmFormEdit(k,o){const d=KM_MV[k],f=$(d.f);KM.mv={k,id:o?o.id:null};f.cl
   f.scrollIntoView({behavior:"smooth",block:"center"})}
 
 /* ---------- Firestore ---------- */
-const kmCol=n=>fdb.collection(n);
+const kmCol=n=>fdb.collection(isOwner()?n:"kmu/"+ME.uid+"/"+n),kmDoc=d=>kmCol("km_config").doc(d);
 function kmPut(col,id,obj){return commitSoft((id?kmCol(col).doc(id):kmCol(col).doc()).set(obj))}
 function kmDel(col,id){return commitSoft(kmCol(col).doc(id).delete())}
-function kmSaveS(n){return commitSoft(fdb.doc("km_config/settings").set(n))}
+function kmSaveS(n){return commitSoft(kmDoc("settings").set(n))}
 function kmErr(e){if(e&&e.code==="permission-denied")$("#kmDenied").hidden=false}
-function listenKm(){if(!isOwner()||!fdb||KM.unsubs.length)return;
+function listenKm(){if(!canKm()||!fdb||KM.unsubs.length)return;
   const on=(q,f)=>KM.unsubs.push(q.onSnapshot(s=>{$("#kmDenied").hidden=true;f(s)},kmErr));
   const docs=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   on(kmCol("km_trajets"),s=>{KM.trips=docs(s);if(!KM.edit&&!$("#kmK0").value)$("#kmK0").value=kmLastK1();kmIdx();renderKm()});
   on(kmCol("km_pleins"),s=>{KM.pleins=docs(s);renderKm()});
   on(kmCol("km_carte"),s=>{KM.cart=docs(s);renderKm()});
-  on(fdb.doc("km_config/settings"),d=>{KM.S={...KM_DEF,...(d.exists?d.data():{})};kmFillSet();renderKm()});
-  on(fdb.doc("km_config/history"),d=>{KM.hist=d.exists?(d.data().items||[]).map(a=>({desc:a[0],km:a[1],date:a[2]})):[];kmIdx()})}
+  on(kmDoc("settings"),d=>{KM.S={...KM_DEF,...(d.exists?d.data():{})};kmFillSet();renderKm()});
+  on(kmDoc("history"),d=>{KM.hist=d.exists?(d.data().items||[]).map(a=>({desc:a[0],km:a[1],date:a[2]})):[];kmIdx()})}
 function stopKm(){KM.unsubs.forEach(u=>{try{u()}catch(e){}});KM.unsubs=[]}
 
 /* ---------- formulaire trajet ---------- */
@@ -2822,7 +2986,7 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
     if(!found.length){m.textContent="Aucun trajet trouvé dans ce fichier (format NDF attendu : date en A, descriptif en B, km en D).";return}
     const have=new Set(KM.hist.map(t=>t.date+"|"+kmNorm(t.desc))),add=found.filter(x=>!have.has(x[2]+"|"+kmNorm(x[0])));
     const items=[...KM.hist.map(t=>[t.desc,t.km,t.date]),...add].sort((a,b)=>a[2]<b[2]?-1:1).slice(-3000);
-    await commitSoft(fdb.doc("km_config/history").set({items,updatedAt:Date.now()}));m.textContent=add.length+" trajet(s) ajouté(s) aux suggestions ("+found.length+" lus)."}
+    await commitSoft(kmDoc("history").set({items,updatedAt:Date.now()}));m.textContent=add.length+" trajet(s) ajouté(s) aux suggestions ("+found.length+" lus)."}
   catch(e){m.textContent=e&&e.code==="xl-lib"?"Le module Excel n’a pas pu se charger.":errMsg(e,"Lecture impossible : est-ce bien un fichier Excel (.xlsx) ?")}}
 
 /* ---------- événements ---------- */
