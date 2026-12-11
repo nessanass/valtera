@@ -1504,7 +1504,7 @@ function openVisite(v,preset){
   fieldsOf().forEach(([k,l,type])=>{if(type==="chips"||type==="multi"){if(k!=="typoSub")setChips(k,d[k]||(type==="multi"?[]:""));return}const e=$("#v_"+k);if(e)e.value=d[k]!=null?(type==="num"?plain(d[k]):d[k]):""});
   if(visKind==="bien"){updTypoSub(d.typoSub||"");(d.pieces||[]).forEach(addRoom);if(!(d.pieces||[]).length)ROOM_DEF.forEach(p=>addRoom({piece:p}))}
   if(visKind==="avancement"){(d.lots||[]).forEach(addLot);updAv()}
-  visPhotos=[...(d.photos||[])];renderVisThumbs();visRefs=[...(d.refs||[])];visRefsM=(d.refsM||[]).map(r=>({...r}));renderRefs();refStep();
+  visPhotos=[...(d.photos||[])];renderVisThumbs();visRefs=[...(d.refs||[])];visRefsM=(d.refsM||[]).map(refNorm);renderRefs();refStep();
   $("#visTitle").textContent=v?(v.ref?v.ref+" · ":"")+KINDS[visKind].label+(v.dossier?" · dossier "+v.dossier:""):KINDS[visKind].nouv;
   $("#visDone").checked=d.status==="terminee";$("#visDel").hidden=!v||!isOwner();$("#visTemoin").hidden=!v||visKind==="avancement";$("#visNote").textContent="";
   $("#visShare").hidden=!canSharePdf();
@@ -1570,6 +1570,9 @@ const TYPO_TO_TYPE={"Maison":["Maison","Villa"],"Appartement":["Appartement"],"V
 function refOrigin(c){const s=(c.source+" "+c.nature+" "+c.contactName).toLowerCase();return /agence|agenz|mubawab|avito|sax|immo/.test(s)?"Ag. immob":"Particulier"}
 function refT(r){return r.t||(r.code?"tem":"ref")}
 function refEmpty(r){return !(r.code||r.d||r.tel||r.adr)}
+/* ancienne ligne « témoin » sans code mais avec description / tél / adresse : devient une « Référence (sans code) »,
+   pour que ces infos ne disparaissent pas (la ligne témoin ne garde plus que le code SAX) — demande d'Anass du 11/12/2026 */
+function refNorm(r){const t=refT(r);return {...r,t:t==="tem"&&!String(r.code||"").trim()&&(r.d||r.tel||r.adr)?"ref":t}}
 /* demande d'Anass du 11/12/2026 (2e) : témoin tapé = seulement le code SAX (chiffres) ; référence sans code = description, tél, adresse, origine */
 function refDigits(e){const v=e.target.value,d=v.replace(/\D+/g,"");if(d!==v)e.target.value=d}
 function refCountTxt(v){const n=(v.refs||[]).length+(v.refsM||[]).filter(r=>!refEmpty(r)).length;return n?n+" référence"+(n>1?"s":""):""}
@@ -1654,7 +1657,7 @@ function visText(v){const L=[],k=kindOf(v);L.push(KINDS[k].label.toUpperCase()+(
   secsOf(k).forEach(s=>{const parts=s.f.map(([k,l])=>{const x=v[k];if(x==null||x===""||(Array.isArray(x)&&!x.length))return null;if(k==="dossier"||k==="date"||k==="visiteur")return null;return l+" : "+(Array.isArray(x)?x.join(", "):typeof x==="number"?plain(x):x)}).filter(Boolean);
     if(s.rooms&&(v.pieces||[]).length)parts.unshift(...v.pieces.map(p=>[p.piece,[p.sol,p.murs,p.plafond,p.menuiserie].filter(Boolean).join(" / ")].filter(Boolean).join(" : ")));
     if(s.lots&&(v.lots||[]).length){const r=avCalc(v.lots);v.lots.forEach((lt,i)=>parts.push(lt.lot+" : "+(r.lots[i].av!=null?Math.round(r.lots[i].av)+" %":"—")+" ("+lt.sous.filter(x=>x.n).map(x=>x.n+" "+(x.av!=null?x.av+" %":"—")).join(", ")+")"));if(r.global!=null)parts.push("Avancement global : "+Math.round(r.global)+" %")}
-    if(s.refs){const rl=[...(v.refs||[]).map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+(c.code?" (code "+c.code+")":"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}),...(v.refsM||[]).filter(r=>!refEmpty(r)).map(r=>refT(r)==="tem"?(r.code?"Code "+r.code:""):[r.d,r.tel,r.adr,r.ag?"Ag. immob":"Particulier"].filter(Boolean).join(", "))].filter(Boolean);
+    if(s.refs){const rl=[...(v.refs||[]).map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+(c.code?" (code "+c.code+")":"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}),...(v.refsM||[]).map(refNorm).filter(r=>!refEmpty(r)).map(r=>refT(r)==="tem"?(r.code?"Code "+r.code:""):[r.d,r.tel,r.adr,r.ag?"Ag. immob":"Particulier"].filter(Boolean).join(", "))].filter(Boolean);
       if(rl.length)parts.push("Références : "+rl.join(" ; "))}
     if(parts.length){L.push("");L.push(s.t.toUpperCase());parts.forEach(p=>L.push("- "+p))}});
   return L.join("\n")}
@@ -1946,7 +1949,7 @@ async function bienPdf(v){
   /* témoin de la base : « Code 111647 · … » (sa réf. T-… seulement s'il n'a pas de code) ; référence sans code : sa description seule */
   const rb=refs.map(r=>{const ag=refOrigin(r)==="Ag. immob";return [c([r.code?"Code "+r.code:"",r.type,r.tx!=="Vente"?r.tx:"",r.surface?plain(r.surface)+" m²":"",r.price?fmt(r.price)+priceSuf(r.tx):"",!r.code&&r.ref?"("+r.ref+")":""].filter(Boolean).join(" · ")),c(val(r.contactTel)),c([r.address,r.district,r.city].filter(Boolean).join(", ")),xc(X(!ag)),xc(X(ag))]});
   /* témoin tapé : « Code … » dans Typologie, le reste de la ligne vide ; référence sans code : description, tél, adresse, origine */
-  (v.refsM||[]).filter(r=>!refEmpty(r)).forEach(r=>rb.push(refT(r)==="tem"?[c(r.code?"Code "+r.code:""),"","","",""]:[c(r.d||""),c(val(r.tel)),c(r.adr||""),xc(X(!r.ag)),xc(X(!!r.ag))]));
+  (v.refsM||[]).map(refNorm).filter(r=>!refEmpty(r)).forEach(r=>rb.push(refT(r)==="tem"?[c(r.code?"Code "+r.code:""),"","","",""]:[c(r.d||""),c(val(r.tel)),c(r.adr||""),xc(X(!r.ag)),xc(X(!!r.ag))]));
   while(rb.length<3)rb.push(["","","","",""]);
   tbl({head:[[c("Typologie"),c("Tél"),c("Adresse"),c("Particulier"),c("Ag. immob")]],body:rb,columnStyles:{0:{cellWidth:58},1:{cellWidth:27},3:{cellWidth:19},4:{cellWidth:19}}});
   await K.sign(v);return doc}
@@ -1974,7 +1977,7 @@ async function terrainPdf(v){
   K.valeur(v);
   title("Étude de marché & transactions :");const et=["Étude de marché complète","Étude de marché incomplète","Témoins introduits dans la carte","Étude des transactions effectuée"];
   const byType={};(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean).forEach(r=>{(byType[r.type||"Autre"]=byType[r.type||"Autre"]||[]).push(r.code||r.ref||"")});
-  {const cs=(v.refsM||[]).filter(r=>refT(r)==="tem").map(r=>r.code).filter(Boolean);if(cs.length)(byType["Éléments de référence"]=byType["Éléments de référence"]||[]).push(...cs)}
+  {const cs=(v.refsM||[]).map(refNorm).filter(r=>refT(r)==="tem").map(r=>r.code).filter(Boolean);if(cs.length)(byType["Éléments de référence"]=byType["Éléments de référence"]||[]).push(...cs)}
   const codeRows=Object.entries(byType).map(([t,cs])=>[c(t+" : "+cs.filter(Boolean).join(" + "),{colSpan:4})]);if(v.codesAutres)codeRows.push([c(v.codesAutres,{colSpan:4})]);
   tbl({head:[et.map(t=>c(t))],body:[et.map(l=>xc(X(on("etude").includes(l)))),[c("Codes témoins",{colSpan:4,styles:{fontStyle:"bold",fillColor:[234,241,241]}})],...(codeRows.length?codeRows:[[c("",{colSpan:4})]])]});
   title("Documents (✓ = disponible lors de la visite) :".replace("✓","coché"));const dc=["C.P","P.C","N.R","C. des charges","P. autorisé","Autre"];
