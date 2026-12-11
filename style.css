@@ -299,6 +299,7 @@ img{max-width:100%}
 .refhead #vRefCopy{margin-left:auto;white-space:nowrap}
 #vRefKNear[hidden]{display:none}
 .reft .rf-c{font-weight:600;font-variant-numeric:tabular-nums}
+.reft tr.rf-mtem .rf-c{max-width:220px;letter-spacing:.02em}.reft .rf-tnote .meta{font-size:13px}
 .refacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .refkind{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .refkind[hidden],#vRefAdd[hidden]{display:none}
@@ -316,6 +317,8 @@ img{max-width:100%}
 .reft td.c-ref{order:-2}
 .reft td.c-x{order:-1;justify-self:end}
 .reft input,.reft select{min-width:0;font-size:16px}
+.reft tr.rf-mtem td.rf-tnote{display:none}.reft tr.rf-mtem .rf-c{max-width:none}
+.reft tr.rf-mtem td.c-ref::before{content:"Code témoin (SAX)";display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px}.reft tr.rf-mtem td.c-x{align-self:end}
 }
 #visDlg .df{flex-wrap:wrap}
 .visauto{color:var(--ok,#1a7f4b);font-weight:600}.visauto:empty{display:none}

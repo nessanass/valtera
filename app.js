@@ -1570,6 +1570,8 @@ const TYPO_TO_TYPE={"Maison":["Maison","Villa"],"Appartement":["Appartement"],"V
 function refOrigin(c){const s=(c.source+" "+c.nature+" "+c.contactName).toLowerCase();return /agence|agenz|mubawab|avito|sax|immo/.test(s)?"Ag. immob":"Particulier"}
 function refT(r){return r.t||(r.code?"tem":"ref")}
 function refEmpty(r){return !(r.code||r.d||r.tel||r.adr)}
+/* demande d'Anass du 11/12/2026 (2e) : témoin tapé = seulement le code SAX (chiffres) ; référence sans code = description, tél, adresse, origine */
+function refDigits(e){const v=e.target.value,d=v.replace(/\D+/g,"");if(d!==v)e.target.value=d}
 function refCountTxt(v){const n=(v.refs||[]).length+(v.refsM||[]).filter(r=>!refEmpty(r)).length;return n?n+" référence"+(n>1?"s":""):""}
 function refInfo(list){const e=$("#vRefInfo");if(!e)return;const L=list.filter(r=>!refEmpty(r)),nt=visRefs.length+L.filter(r=>refT(r)==="tem").length,nr=L.length-L.filter(r=>refT(r)==="tem").length;
   e.textContent=nt||nr?[nt?nt+" témoin"+(nt>1?"s":""):"",nr?nr+" référence"+(nr>1?"s":"")+" sans code":""].filter(Boolean).join(" · "):"Aucune pour l’instant";
@@ -1578,7 +1580,9 @@ function refInfo(list){const e=$("#vRefInfo");if(!e)return;const L=list.filter(r
 function refStep(k){const A=$("#vRefAdd"),K=$("#vRefKind"),T=$("#vRefTem"),P=$("#vRefPick"),N=$("#vRefKNear");if(!A)return;
   A.hidden=!!k;K.hidden=k!=="kind";T.hidden=k!=="tem";if(N)N.hidden=!isOwner();if(k!=="tem"&&P)P.innerHTML=""}
 /* lignes saisies à la main : témoin (code tapé) ou référence sans code */
-function refRow(tr){const q=k=>{const e=tr.querySelector(k);return e?e.value.trim():""};return {t:tr.dataset.t||"ref",code:q(".rf-c"),d:q(".rf-d"),tel:q(".rf-t"),adr:q(".rf-a"),ag:q(".rf-o")==="a"}}
+function refRow(tr){const q=k=>{const e=tr.querySelector(k);return e?e.value.trim():""};
+  if(tr.dataset.t==="tem")return {t:"tem",code:q(".rf-c"),d:"",tel:"",adr:"",ag:false};
+  return {t:"ref",code:"",d:q(".rf-d"),tel:q(".rf-t"),adr:q(".rf-a"),ag:q(".rf-o")==="a"}}
 function readRefsM(){const T=$("#vRefTbl");if(!T||!T.querySelector("tbody"))return visRefsM;return [...T.querySelectorAll("tbody tr.rf-man")].map(refRow)}
 function refRedraw(){visRefsM=readRefsM();renderRefs()}
 function addRefRow(t){t=t==="tem"?"tem":"ref";visRefsM=readRefsM().filter(r=>!refEmpty(r));visRefsM.push({t,code:"",d:"",tel:"",adr:"",ag:false});refStep();renderRefs();
@@ -1594,13 +1598,16 @@ function renderRefs(){const T=$("#vRefTbl");if(!T)return;T.innerHTML="";const g=
       h("td",{class:"wrap c-adr c-full",text:[c.address,c.district,c.city].filter(Boolean).join(", ")+(d!=null?" · à "+Math.round(d)+" m":"")}),h("td",{class:"c-ori",text:refOrigin(c)}),
       h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":"Retirer le témoin",onclick:()=>{visRefs=visRefs.filter(x=>x!==id);refRedraw()}}))))});
   visRefsM.forEach(r=>{const t=refT(r),o=h("select",{class:"rf-o","aria-label":"Origine"},h("option",{value:"p",text:"Particulier"}),h("option",{value:"a",text:"Ag. immob"}));o.value=r.ag?"a":"p";
-    tb.append(h("tr",{class:"rf-man rf-"+(t==="tem"?"mtem":"ref"),"data-t":t,style:"cursor:default"},
-      h("td",{class:"c-ref"},t==="tem"?h("input",{class:"rf-c",value:r.code||"",placeholder:"Code témoin",inputmode:"numeric","aria-label":"Code témoin",autocomplete:"off"}):h("span",{class:"rf-kind",text:"Référence"})),
+    const del=h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":t==="tem"?"Retirer le témoin":"Retirer la référence",onclick:e=>{e.currentTarget.closest("tr").remove();refRedraw()}}));
+    if(t==="tem"){tb.append(h("tr",{class:"rf-man rf-mtem","data-t":"tem",style:"cursor:default"},
+      h("td",{class:"c-ref"},h("input",{class:"rf-c",value:r.code||"",placeholder:"Code SAX",inputmode:"numeric",pattern:"[0-9]*","aria-label":"Code témoin (SAX)",autocomplete:"off",oninput:refDigits})),
+      h("td",{colspan:5,class:"c-full rf-tnote"},h("span",{class:"meta",text:"Témoin : code SAX seulement"})),del));return}
+    tb.append(h("tr",{class:"rf-man rf-ref","data-t":t,style:"cursor:default"},
+      h("td",{class:"c-ref"},h("span",{class:"rf-kind",text:"Référence"})),
       h("td",{colspan:2,class:"c-full"},h("input",{class:"rf-d",value:r.d||"",placeholder:"Appartement · 95 m² · 1 200 000 DH","aria-label":"Description (type, surface, prix)",autocomplete:"off"})),
       h("td",{class:"c-tel"},h("input",{class:"rf-t",value:r.tel||"",inputmode:"tel",placeholder:"06…","aria-label":"Téléphone",autocomplete:"off"})),
       h("td",{class:"c-adr c-full"},h("input",{class:"rf-a",value:r.adr||"",placeholder:"Rue, quartier, ville","aria-label":"Adresse",autocomplete:"off"})),
-      h("td",{class:"c-ori"},o),
-      h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":t==="tem"?"Retirer le témoin":"Retirer la référence",onclick:e=>{e.currentTarget.closest("tr").remove();refRedraw()}}))))});
+      h("td",{class:"c-ori"},o),del))});
   T.append(tb);
   T.oninput=()=>refInfo(readRefsM());
   /* une référence ajoutée puis laissée vide disparaît dès qu'on la quitte (et n'est jamais enregistrée) */
@@ -1647,7 +1654,7 @@ function visText(v){const L=[],k=kindOf(v);L.push(KINDS[k].label.toUpperCase()+(
   secsOf(k).forEach(s=>{const parts=s.f.map(([k,l])=>{const x=v[k];if(x==null||x===""||(Array.isArray(x)&&!x.length))return null;if(k==="dossier"||k==="date"||k==="visiteur")return null;return l+" : "+(Array.isArray(x)?x.join(", "):typeof x==="number"?plain(x):x)}).filter(Boolean);
     if(s.rooms&&(v.pieces||[]).length)parts.unshift(...v.pieces.map(p=>[p.piece,[p.sol,p.murs,p.plafond,p.menuiserie].filter(Boolean).join(" / ")].filter(Boolean).join(" : ")));
     if(s.lots&&(v.lots||[]).length){const r=avCalc(v.lots);v.lots.forEach((lt,i)=>parts.push(lt.lot+" : "+(r.lots[i].av!=null?Math.round(r.lots[i].av)+" %":"—")+" ("+lt.sous.filter(x=>x.n).map(x=>x.n+" "+(x.av!=null?x.av+" %":"—")).join(", ")+")"));if(r.global!=null)parts.push("Avancement global : "+Math.round(r.global)+" %")}
-    if(s.refs){const rl=[...(v.refs||[]).map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+(c.code?" (code "+c.code+")":"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}),...(v.refsM||[]).filter(r=>!refEmpty(r)).map(r=>[r.code?"Code "+r.code:"",r.d,r.tel,r.adr,r.ag?"Ag. immob":"Particulier"].filter(Boolean).join(", "))].filter(Boolean);
+    if(s.refs){const rl=[...(v.refs||[]).map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+(c.code?" (code "+c.code+")":"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}),...(v.refsM||[]).filter(r=>!refEmpty(r)).map(r=>refT(r)==="tem"?(r.code?"Code "+r.code:""):[r.d,r.tel,r.adr,r.ag?"Ag. immob":"Particulier"].filter(Boolean).join(", "))].filter(Boolean);
       if(rl.length)parts.push("Références : "+rl.join(" ; "))}
     if(parts.length){L.push("");L.push(s.t.toUpperCase());parts.forEach(p=>L.push("- "+p))}});
   return L.join("\n")}
@@ -1938,7 +1945,8 @@ async function bienPdf(v){
   title("Éléments de références :");const refs=(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean);
   /* témoin de la base : « Code 111647 · … » (sa réf. T-… seulement s'il n'a pas de code) ; référence sans code : sa description seule */
   const rb=refs.map(r=>{const ag=refOrigin(r)==="Ag. immob";return [c([r.code?"Code "+r.code:"",r.type,r.tx!=="Vente"?r.tx:"",r.surface?plain(r.surface)+" m²":"",r.price?fmt(r.price)+priceSuf(r.tx):"",!r.code&&r.ref?"("+r.ref+")":""].filter(Boolean).join(" · ")),c(val(r.contactTel)),c([r.address,r.district,r.city].filter(Boolean).join(", ")),xc(X(!ag)),xc(X(ag))]});
-  (v.refsM||[]).filter(r=>!refEmpty(r)).forEach(r=>rb.push([c([r.code?"Code "+r.code:"",r.d].filter(Boolean).join(" · ")),c(val(r.tel)),c(r.adr||""),xc(X(!r.ag)),xc(X(!!r.ag))]));
+  /* témoin tapé : « Code … » dans Typologie, le reste de la ligne vide ; référence sans code : description, tél, adresse, origine */
+  (v.refsM||[]).filter(r=>!refEmpty(r)).forEach(r=>rb.push(refT(r)==="tem"?[c(r.code?"Code "+r.code:""),"","","",""]:[c(r.d||""),c(val(r.tel)),c(r.adr||""),xc(X(!r.ag)),xc(X(!!r.ag))]));
   while(rb.length<3)rb.push(["","","","",""]);
   tbl({head:[[c("Typologie"),c("Tél"),c("Adresse"),c("Particulier"),c("Ag. immob")]],body:rb,columnStyles:{0:{cellWidth:58},1:{cellWidth:27},3:{cellWidth:19},4:{cellWidth:19}}});
   await K.sign(v);return doc}
@@ -1966,7 +1974,7 @@ async function terrainPdf(v){
   K.valeur(v);
   title("Étude de marché & transactions :");const et=["Étude de marché complète","Étude de marché incomplète","Témoins introduits dans la carte","Étude des transactions effectuée"];
   const byType={};(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean).forEach(r=>{(byType[r.type||"Autre"]=byType[r.type||"Autre"]||[]).push(r.code||r.ref||"")});
-  {const cs=(v.refsM||[]).map(r=>r.code).filter(Boolean);if(cs.length)(byType["Éléments de référence"]=byType["Éléments de référence"]||[]).push(...cs)}
+  {const cs=(v.refsM||[]).filter(r=>refT(r)==="tem").map(r=>r.code).filter(Boolean);if(cs.length)(byType["Éléments de référence"]=byType["Éléments de référence"]||[]).push(...cs)}
   const codeRows=Object.entries(byType).map(([t,cs])=>[c(t+" : "+cs.filter(Boolean).join(" + "),{colSpan:4})]);if(v.codesAutres)codeRows.push([c(v.codesAutres,{colSpan:4})]);
   tbl({head:[et.map(t=>c(t))],body:[et.map(l=>xc(X(on("etude").includes(l)))),[c("Codes témoins",{colSpan:4,styles:{fontStyle:"bold",fillColor:[234,241,241]}})],...(codeRows.length?codeRows:[[c("",{colSpan:4})]])]});
   title("Documents (✓ = disponible lors de la visite) :".replace("✓","coché"));const dc=["C.P","P.C","N.R","C. des charges","P. autorisé","Autre"];
