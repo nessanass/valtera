@@ -1375,7 +1375,7 @@ function visRefStr(n){return "V-"+String(n).padStart(4,"0")}
 function visMerge(){const m=new Map();["owner","mine"].forEach(k=>(visSrc[k]||[]).forEach(v=>m.set(v.id,v)));visites=[...m.values()];
   if(typeof setNb==="function")setNb("#nbVis",visites.length);if(curMod==="visites")renderVisites();if(curMod==="admin"&&typeof renderAdmin==="function")renderAdmin()}
 /* le propriétaire voit toutes les fiches ; les autres voient les leurs, plus celles du propriétaire si l'accès le permet (vérifié par le serveur) */
-function listenVisites(){if(visUnsub||!canVisites()||!fdb)return;
+function listenVisites(){if(visUnsub||!canVisites()||!fdb)return;setTimeout(visDraftRestore,1200);
   const sub=(k,q,main)=>q.onSnapshot(s=>{visSrc[k]=s.docs.map(d=>({...d.data(),id:d.id}));visMerge();
     if(main&&!s.metadata.fromCache){if(isOwner()){ensureVisCounter().then(fixVisRefs);migratePlans()}else fixVisRefs()}},
     e=>{if(main)toast(errMsg(e,"Fiches de visite indisponibles."));else{delete visSrc[k];visMerge()}});
@@ -1437,16 +1437,18 @@ function buildVisForm(){
     fs.append(g);
     if(s.rooms){fs.insertBefore(h("div",{class:"rooms"},h("div",{class:"tblwrap flat"},h("table",{class:"t",id:"vRooms"})),h("button",{class:"btn sm",type:"button",text:"+ Ajouter une pièce",onclick:()=>{addRoom({});}})),g)}
     if(s.lots){fs.append(h("div",{class:"lots",id:"vLots"}),h("div",{class:"lotfoot"},h("button",{class:"btn sm",type:"button",text:"+ Ajouter un lot",onclick:()=>{addLot({lot:"",sous:[{n:""}]});updAv()}}),h("div",{class:"avglob",id:"vAvGlob"})))}
-    if(s.refs){fs.append(h("div",{class:"refs"},h("div",{class:"refhead"},h("b",{text:"Éléments de référence"}),h("span",{class:"meta",id:"vRefInfo"})),
+    if(s.refs){fs.append(h("div",{class:"refs"},h("div",{class:"refhead"},h("b",{text:"Éléments de référence"}),h("span",{class:"meta",id:"vRefInfo"}),
+        h("button",{class:"linkbtn",type:"button",id:"vRefCopy",hidden:true,text:"Copier les codes",onclick:refCopyCodes})),
       h("div",{class:"tblwrap flat"},h("table",{class:"t reft",id:"vRefTbl"})),
       h("div",{class:"acts refacts",style:"padding:0"},h("button",{class:"btn sm",type:"button",id:"vRefAdd",text:"+ Ajouter une référence",onclick:()=>refStep("kind")}),
         h("div",{class:"refkind",id:"vRefKind",hidden:true},h("span",{class:"meta",text:"Ajouter :"}),
-          h("button",{class:"btn sm pri",type:"button",id:"vRefKTem",text:"Témoin (avec code)",onclick:()=>refStep("tem")}),
-          h("button",{class:"btn sm",type:"button",id:"vRefKRef",text:"Référence (sans code)",onclick:addRefRow}),
+          /* demande d'Anass du 11/12/2026 : Témoin (avec code) = le code tapé à la main (comme Constat Pro) ;
+             « Proposer les témoins proches » (témoins de la base) pour l'administrateur seulement ; « Ajouter par référence (T-…) » retiré */
+          h("button",{class:"btn sm pri",type:"button",id:"vRefKTem",text:"Témoin (avec code)",onclick:()=>addRefRow("tem")}),
+          h("button",{class:"btn sm",type:"button",id:"vRefKRef",text:"Référence (sans code)",onclick:()=>addRefRow("ref")}),
+          h("button",{class:"btn sm",type:"button",id:"vRefKNear",text:"Proposer les témoins proches",onclick:()=>{refStep("tem");refTemPanel()}}),
           h("button",{class:"linkbtn",type:"button",text:"Annuler",onclick:()=>refStep()})),
-        h("div",{class:"refkind",id:"vRefTem",hidden:true},h("span",{class:"meta",text:"Témoin de ta base :"}),
-          h("button",{class:"btn sm",type:"button",text:"Proposer les témoins proches",onclick:proposeRefs}),
-          h("button",{class:"btn sm",type:"button",text:"Ajouter par référence (T-…)",onclick:addRefByCode}),
+        h("div",{class:"refkind",id:"vRefTem",hidden:true},h("span",{class:"meta",text:"Témoins proches (ta base) :"}),
           h("button",{class:"linkbtn",type:"button",text:"Fermer",onclick:()=>refStep()}))),
       h("div",{id:"vRefPick"})))}
     B.append(fs)});
@@ -1513,31 +1515,40 @@ function openVisite(v,preset){
   if(visRO){$("#visNote").textContent="Fiche de "+(v.byName||"l’équipe")+" : lecture seule.";$("#visSigHint").textContent=""}
   if(canCroquis())ckMount(d);else{$("#ckFs")?.remove();visPlans=[]}
   updSigHint();
-  $("#visDlg").showModal();$("#visDlg").scrollTop=0;
+  $("#visDlg").showModal();$("#visDlg").scrollTop=0;visDraftOpen(v);
   if(!v&&!d.gps)visGpsMe(true);
 }
 function readVisite(){
   const o={kind:visKind};fieldsOf().forEach(([k,l,type])=>{if(type==="chips")o[k]=getChips(k);else if(type==="multi")o[k]=getChips(k,true);else{const e=$("#v_"+k);if(!e)return;const val=e.value.trim();o[k]=type==="num"?(val===""?null:(SURF_KEYS.has(k)?surfIn(val):numIn(val))):val}});
   o.gps=$("#v_gps").value.trim();const g=coordsFrom(o.gps);if(g)o.gps=gpsStr(g);
   if(visKind==="bien")o.pieces=readRooms();if(visKind==="avancement")o.lots=readLots();if($("#vRefTbl"))o.refsM=readRefsM().filter(r=>!refEmpty(r));o.refs=[...visRefs];o.photos=[...visPhotos];o.plans=canCroquis()?JSON.parse(JSON.stringify(visPlans||[])):[];o.status=$("#visDone").checked?"terminee":"brouillon";o.shared=isOwner()?$("#visShared").checked:!!visEditing?.shared;return o}
-$("#visSave").onclick=async()=>{const {plans,...o}=readVisite(),base=visEditing,b=$("#visSave");
-  if(o.gps&&!coordsFrom(o.gps)){$("#visNote").textContent="Coordonnées illisibles : écris « latitude, longitude »."; return}
-  const id=base?.id||("v"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+/* écriture d'une fiche (bouton Enregistrer et brouillon automatique, vt_draft.js).
+   Sans numéro V-… connu, on fusionne (merge) : un numéro donné entre-temps par assignVisRef n'est jamais effacé. */
+async function visWrite(id,o0,base,at){const {plans,...o}=o0;
   const ck=canCroquis()&&(typeof visPlansReady==="undefined"||visPlansReady),pl=JSON.parse(JSON.stringify(plans||[]));
-  const doc={...o,ref:base?.ref||"",createdBy:base?.createdBy||ME.uid,byName:base?base.byName||"":ME.name,createdAt:base?.createdAt||Date.now(),updatedAt:Date.now(),nPlans:ck?pl.length:nPlansOf(base)};
-  b.disabled=true;
-  try{const sep=await rulesV36();if(ck&&!sep)doc.plans=pl;
-    const bt=fdb.batch();bt.set(visCol().doc(id),JSON.parse(JSON.stringify(doc)));
-    if(ck&&sep&&(pl.length||nPlansOf(base)))bt.set(plCol().doc(id),{plans:pl,createdBy:doc.createdBy,updatedAt:Date.now()});
-    if(ck)PLANS[id]=pl;
-    const st=await commitSoft(bt.commit());if(!doc.ref&&navigator.onLine)assignVisRef(id).catch(()=>{});
+  const ref=base?.ref||(visites.find(x=>x.id===id)||{}).ref||"";
+  const doc={...o,createdBy:base?.createdBy||ME.uid,byName:base?base.byName||"":ME.name,createdAt:base?.createdAt||at,updatedAt:at,nPlans:ck?pl.length:nPlansOf(base)};if(ref)doc.ref=ref;
+  const sep=await rulesV36();if(ck&&!sep)doc.plans=pl;
+  const bt=fdb.batch(),data=JSON.parse(JSON.stringify(doc));
+  if(ref)bt.set(visCol().doc(id),data);else bt.set(visCol().doc(id),data,{merge:true});
+  if(ck&&sep&&(pl.length||nPlansOf(base)))bt.set(plCol().doc(id),{plans:pl,createdBy:doc.createdBy,updatedAt:at});
+  if(ck)PLANS[id]=pl;
+  const st=await commitSoft(bt.commit());if(!ref&&navigator.onLine)assignVisRef(id).catch(()=>{});return {st,doc}}
+function visCanDel(){return !!visEditing&&isOwner()}
+$("#visSave").onclick=async()=>{const o=readVisite(),b=$("#visSave");
+  if(o.gps&&!coordsFrom(o.gps)){$("#visNote").textContent="Coordonnées illisibles : écris « latitude, longitude »."; return}
+  b.disabled=true;clearTimeout(visAutoT);clearTimeout(visLocalT);
+  try{await visChain;const id=visEditing?.id||visNewId||visNewIdOf(),at=Date.now();const {st}=await visWrite(id,o,visEditing,at);
+    visBaseJ=visJ(o);visAutoN=0;visLocalDrop(id,at);
     $("#visDlg").close();toast(st==="queued"?"Fiche enregistrée sur l’appareil : envoi au retour du réseau.":"Fiche de visite enregistrée")}
   catch(e){$("#visNote").textContent=errMsg(e)}
   b.disabled=false};
 $("#visDel").onclick=async()=>{if(!visEditing||!isOwner())return;
   if(!visDelArmed){visDelArmed=true;$("#visDel").classList.add("arm");$("#visDel").textContent="Confirmer la suppression";return}
-  try{const b=fdb.batch();b.delete(visCol().doc(visEditing.id));if(nPlansOf(visEditing)||PLANS[visEditing.id])b.delete(plCol().doc(visEditing.id));(visEditing.photos||[]).forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());$("#visDlg").close();toast("Fiche supprimée")}
-  catch(e){$("#visNote").textContent=errMsg(e)}};
+  /* plus de brouillon automatique pour cette fiche : on attend une écriture en cours (sinon elle la recréerait) */
+  const bj=visBaseJ,id=visEditing.id;clearTimeout(visAutoT);clearTimeout(visLocalT);visBaseJ=visJ(readVisite());visAutoN=0;await visChain;
+  try{const b=fdb.batch();b.delete(visCol().doc(visEditing.id));if(nPlansOf(visEditing)||PLANS[visEditing.id])b.delete(plCol().doc(visEditing.id));(visEditing.photos||[]).forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());visLocalDrop(id);$("#visDlg").close();toast("Fiche supprimée")}
+  catch(e){visBaseJ=bj;$("#visNote").textContent=errMsg(e)}};
 function chooseKind(preset){$("#kindDlg").showModal();$("#kindDlg").dataset.preset=JSON.stringify(preset||{})}
 $$("#kindDlg .kindopt").forEach(b=>b.onclick=()=>{let p={};try{p=JSON.parse($("#kindDlg").dataset.preset||"{}")}catch(e){}$("#kindDlg").close();openVisite(null,{...p,kind:b.dataset.kind});if(p.gps)autoPlace()});
 $("#visAdd").onclick=()=>chooseKind();
@@ -1557,21 +1568,24 @@ $("#visBody").addEventListener("change",e=>{if(e.target.id==="v_gps")autoPlace()
 /* ---------- éléments de référence (témoins) ---------- */
 const TYPO_TO_TYPE={"Maison":["Maison","Villa"],"Appartement":["Appartement"],"Villa":["Villa","Maison"],"Local commercial":["Local commercial"],"Usine":["Usine","Entrepôt / dépôt"]};
 function refOrigin(c){const s=(c.source+" "+c.nature+" "+c.contactName).toLowerCase();return /agence|agenz|mubawab|avito|sax|immo/.test(s)?"Ag. immob":"Particulier"}
-function refEmpty(r){return !(r.d||r.tel||r.adr)}
+function refT(r){return r.t||(r.code?"tem":"ref")}
+function refEmpty(r){return !(r.code||r.d||r.tel||r.adr)}
 function refCountTxt(v){const n=(v.refs||[]).length+(v.refsM||[]).filter(r=>!refEmpty(r)).length;return n?n+" référence"+(n>1?"s":""):""}
-function refInfo(list){const e=$("#vRefInfo");if(!e)return;const nt=visRefs.length,nr=list.filter(r=>!refEmpty(r)).length;
-  e.textContent=nt||nr?[nt?nt+" témoin"+(nt>1?"s":""):"",nr?nr+" référence"+(nr>1?"s":"")+" sans code":""].filter(Boolean).join(" · "):"Aucune pour l’instant"}
-/* « + Ajouter une référence » → choix du type → (témoin) proposer les proches ou ajouter par T-… */
-function refStep(k){const A=$("#vRefAdd"),K=$("#vRefKind"),T=$("#vRefTem"),P=$("#vRefPick");if(!A)return;
-  A.hidden=!!k;K.hidden=k!=="kind";T.hidden=k!=="tem";if(k!=="tem"&&P)P.innerHTML=""}
-function refRow(tr){const q=k=>{const e=tr.querySelector(k);return e?e.value.trim():""};return {t:"ref",d:q(".rf-d"),tel:q(".rf-t"),adr:q(".rf-a"),ag:q(".rf-o")==="a"}}
-function readRefsM(){const T=$("#vRefTbl");if(!T||!T.querySelector("tbody"))return visRefsM;return [...T.querySelectorAll("tbody tr.rf-ref")].map(refRow)}
+function refInfo(list){const e=$("#vRefInfo");if(!e)return;const L=list.filter(r=>!refEmpty(r)),nt=visRefs.length+L.filter(r=>refT(r)==="tem").length,nr=L.length-L.filter(r=>refT(r)==="tem").length;
+  e.textContent=nt||nr?[nt?nt+" témoin"+(nt>1?"s":""):"",nr?nr+" référence"+(nr>1?"s":"")+" sans code":""].filter(Boolean).join(" · "):"Aucune pour l’instant";
+  const cb=$("#vRefCopy");if(cb)cb.hidden=!refCodes().length}
+/* « + Ajouter une référence » → choix du type → (témoin) code tapé + les plus proches tout de suite */
+function refStep(k){const A=$("#vRefAdd"),K=$("#vRefKind"),T=$("#vRefTem"),P=$("#vRefPick"),N=$("#vRefKNear");if(!A)return;
+  A.hidden=!!k;K.hidden=k!=="kind";T.hidden=k!=="tem";if(N)N.hidden=!isOwner();if(k!=="tem"&&P)P.innerHTML=""}
+/* lignes saisies à la main : témoin (code tapé) ou référence sans code */
+function refRow(tr){const q=k=>{const e=tr.querySelector(k);return e?e.value.trim():""};return {t:tr.dataset.t||"ref",code:q(".rf-c"),d:q(".rf-d"),tel:q(".rf-t"),adr:q(".rf-a"),ag:q(".rf-o")==="a"}}
+function readRefsM(){const T=$("#vRefTbl");if(!T||!T.querySelector("tbody"))return visRefsM;return [...T.querySelectorAll("tbody tr.rf-man")].map(refRow)}
 function refRedraw(){visRefsM=readRefsM();renderRefs()}
-function addRefRow(){visRefsM=readRefsM().filter(r=>!refEmpty(r));visRefsM.push({t:"ref",d:"",tel:"",adr:"",ag:false});refStep();renderRefs();
-  const rows=$$("#vRefTbl tbody tr.rf-ref"),last=rows[rows.length-1];if(last){const f=last.querySelector(".rf-d");if(f)f.focus()}}
+function addRefRow(t){t=t==="tem"?"tem":"ref";visRefsM=readRefsM().filter(r=>!refEmpty(r));visRefsM.push({t,code:"",d:"",tel:"",adr:"",ag:false});refStep();renderRefs();
+  const rows=$$("#vRefTbl tbody tr.rf-man"),last=rows[rows.length-1];if(last){const f=last.querySelector(t==="tem"?".rf-c":".rf-d");if(f)f.focus()}}
 function renderRefs(){const T=$("#vRefTbl");if(!T)return;T.innerHTML="";const g=coordsFrom($("#v_gps")?.value||"");refInfo(visRefsM);
   if(!visRefs.length&&!visRefsM.length)return;
-  T.append(h("thead",null,h("tr",null,...["Réf.","Typologie","Prix","Tél","Adresse","Origine",""].map(l=>h("th",{"data-k":""},l)))));
+  T.append(h("thead",null,h("tr",null,...["Réf. / code","Typologie","Prix","Tél","Adresse","Origine",""].map(l=>h("th",{"data-k":""},l)))));
   const tb=h("tbody");visRefs.forEach(id=>{const c=items.find(x=>x.id===id);
     if(!c){tb.append(h("tr",{class:"rf-tem",style:"cursor:default"},h("td",{colspan:6,class:"meta c-full",text:"Témoin introuvable (supprimé ?)"}),h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕",onclick:()=>{visRefs=visRefs.filter(x=>x!==id);refRedraw()}}))));return}
     const cg=gpsOf(c),d=g&&cg?distM(g,cg):null;
@@ -1579,35 +1593,41 @@ function renderRefs(){const T=$("#vRefTbl");if(!T)return;T.innerHTML="";const g=
       h("td",{class:"num c-prix",text:fmt(c.price)+priceSuf(c.tx)}),h("td",{class:"num c-tel",text:c.contactTel||"—"}),
       h("td",{class:"wrap c-adr c-full",text:[c.address,c.district,c.city].filter(Boolean).join(", ")+(d!=null?" · à "+Math.round(d)+" m":"")}),h("td",{class:"c-ori",text:refOrigin(c)}),
       h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":"Retirer le témoin",onclick:()=>{visRefs=visRefs.filter(x=>x!==id);refRedraw()}}))))});
-  visRefsM.forEach(r=>{const o=h("select",{class:"rf-o","aria-label":"Origine"},h("option",{value:"p",text:"Particulier"}),h("option",{value:"a",text:"Ag. immob"}));o.value=r.ag?"a":"p";
-    tb.append(h("tr",{class:"rf-ref",style:"cursor:default"},h("td",{class:"c-ref"},h("span",{class:"rf-kind",text:"Référence"})),
+  visRefsM.forEach(r=>{const t=refT(r),o=h("select",{class:"rf-o","aria-label":"Origine"},h("option",{value:"p",text:"Particulier"}),h("option",{value:"a",text:"Ag. immob"}));o.value=r.ag?"a":"p";
+    tb.append(h("tr",{class:"rf-man rf-"+(t==="tem"?"mtem":"ref"),"data-t":t,style:"cursor:default"},
+      h("td",{class:"c-ref"},t==="tem"?h("input",{class:"rf-c",value:r.code||"",placeholder:"Code témoin",inputmode:"numeric","aria-label":"Code témoin",autocomplete:"off"}):h("span",{class:"rf-kind",text:"Référence"})),
       h("td",{colspan:2,class:"c-full"},h("input",{class:"rf-d",value:r.d||"",placeholder:"Appartement · 95 m² · 1 200 000 DH","aria-label":"Description (type, surface, prix)",autocomplete:"off"})),
       h("td",{class:"c-tel"},h("input",{class:"rf-t",value:r.tel||"",inputmode:"tel",placeholder:"06…","aria-label":"Téléphone",autocomplete:"off"})),
       h("td",{class:"c-adr c-full"},h("input",{class:"rf-a",value:r.adr||"",placeholder:"Rue, quartier, ville","aria-label":"Adresse",autocomplete:"off"})),
       h("td",{class:"c-ori"},o),
-      h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":"Retirer la référence",onclick:e=>{e.currentTarget.closest("tr").remove();refRedraw()}}))))});
+      h("td",{class:"c-x"},h("button",{class:"btn sm",type:"button",text:"✕","aria-label":t==="tem"?"Retirer le témoin":"Retirer la référence",onclick:e=>{e.currentTarget.closest("tr").remove();refRedraw()}}))))});
   T.append(tb);
   T.oninput=()=>refInfo(readRefsM());
   /* une référence ajoutée puis laissée vide disparaît dès qu'on la quitte (et n'est jamais enregistrée) */
   if(!T.dataset.fo){T.dataset.fo="1";T.addEventListener("focusout",()=>setTimeout(()=>{const a=document.activeElement;let gone=false;
-    T.querySelectorAll("tbody tr.rf-ref").forEach(tr=>{if(!tr.contains(a)&&refEmpty(refRow(tr))){tr.remove();gone=true}});
+    T.querySelectorAll("tbody tr.rf-man").forEach(tr=>{if(!tr.contains(a)&&refEmpty(refRow(tr))){tr.remove();gone=true}});
     if(gone){visRefsM=readRefsM();if(visRefs.length||visRefsM.length)refInfo(visRefsM);else renderRefs()}},0))}}
-function proposeRefs(){const P=$("#vRefPick");P.innerHTML="";const g=coordsFrom($("#v_gps").value);
-  if(!g){P.append(h("p",{class:"note",text:"Ajoute d’abord les coordonnées (bouton « Ma position »)."}));return}
+/* « Proposer les témoins proches » : témoins de la base autour de la fiche, administrateur seulement (demande d'Anass du 11/12/2026).
+   Touche = ajouter ; un témoin ajouté se retire avec ✕ dans le tableau. */
+const REF_NEAR_M=10000,REF_NEAR_N=10;
+const refDist=d=>d<1000?Math.round(d)+" m":(d/1000).toFixed(1).replace(".",",")+" km";
+function refTemPanel(){const P=$("#vRefPick");if(!P)return;P.innerHTML="";if(!isOwner())return;
+  const g=coordsFrom($("#v_gps")?.value||"");
+  if(!g){P.append(h("p",{class:"note",text:"Ajoute d’abord les coordonnées de la fiche (« Ma position » ou « Sur la carte »)."}));return}
   const types=visKind==="terrain"?["Terrain"]:visKind==="avancement"?null:(TYPO_TO_TYPE[getChips("typo")]||null);
-  let n=nearest(g,1500).filter(x=>!visRefs.includes(x.c.id));if(types)n=n.filter(x=>types.includes(x.c.type));n=n.slice(0,12);
-  if(!n.length){P.append(h("p",{class:"note",text:"Aucun témoin"+(types?" de ce type":"")+" à moins de 1,5 km."}));return}
-  P.append(h("p",{class:"note",text:"Témoins à moins de 1,5 km"+(types?" ("+types.join(", ")+")":"")+". Touche pour ajouter."}));
+  const all=nearest(g,REF_NEAR_M).filter(x=>!visRefs.includes(x.c.id)),same=types?all.filter(x=>types.includes(x.c.type)):all;
+  const n=(same.length?same:all).slice(0,REF_NEAR_N);
+  if(!n.length){P.append(h("p",{class:"note",text:"Aucun autre témoin de ta base à moins de 10 km."}));return}
+  P.append(h("p",{class:"note",text:"Les plus proches"+(types&&same.length?" ("+types.join(", ")+")":"")+(types&&!same.length?" (aucun "+types.join(" / ").toLowerCase()+" : tous types)":"")+" : touche pour ajouter."}));
   const box=h("div",{class:"refpick"});
-  n.forEach(({c,d})=>box.append(h("button",{type:"button",class:"refopt",onclick:e=>{visRefs.push(c.id);e.currentTarget.remove();refRedraw()}},
-    h("b",{class:"num",text:(c.ref||"")+" · "+fmt(c.price)+priceSuf(c.tx)}),h("span",{class:"meta",text:[c.type,c.surface?plain(c.surface)+" m²":"",Math.round(d)+" m"].filter(Boolean).join(" · ")}))));
+  n.forEach(({c,d})=>box.append(h("button",{type:"button",class:"refopt","data-id":c.id,onclick:()=>{if(!visRefs.includes(c.id))visRefs.push(c.id);refRedraw();refTemPanel()}},
+    h("b",{class:"num",text:c.code?"Code "+c.code:(c.ref||"—")}),
+    h("span",{class:"meta",text:[c.code?c.ref:"",c.type,c.surface?plain(c.surface)+" m²":"",fmt(c.price)+priceSuf(c.tx)].filter(Boolean).join(" · ")}),
+    h("span",{class:"refd",text:"à "+refDist(d)}))));
   P.append(box)}
-function addRefByCode(){const P=$("#vRefPick");P.innerHTML="";const inp=h("input",{placeholder:"T-0123 ou code",style:"max-width:170px","aria-label":"Référence T-… ou code externe du témoin"});
-  /* « T-12 », « 12 » → T-0012 ; sinon le code externe du témoin (SAX…) */
-  const go=()=>{const raw=inp.value.trim(),v=raw.toUpperCase().replace(/^(?:T-?)?(\d{1,5})$/,(m,d)=>"T-"+d.padStart(4,"0"));const c=items.find(x=>(x.ref||"").toUpperCase()===v)||(raw&&items.find(x=>String(x.code||"").trim().toUpperCase()===raw.toUpperCase()));
-    if(!c){toast("Aucun témoin "+raw+".");return}if(!visRefs.includes(c.id))visRefs.push(c.id);refRedraw();P.innerHTML=""};
-  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}});
-  P.append(h("div",{class:"gpsrow"},inp,h("button",{class:"btn sm pri",type:"button",text:"Ajouter",onclick:go})));inp.focus()}
+/* « Copier les codes » : codes des témoins de la fiche, à coller dans SAX (code externe, sinon T-…) */
+function refCodes(){return [...visRefs.map(id=>items.find(x=>x.id===id)).filter(Boolean).map(c=>String(c.code||"").trim()||c.ref),...readRefsM().filter(r=>refT(r)==="tem").map(r=>r.code)].filter(Boolean)}
+async function refCopyCodes(){const L=refCodes();if(!L.length){toast("Aucun témoin dans cette fiche.");return}if(await copyText(L.join(" + ")))toast(L.length+" code"+(L.length>1?"s":"")+" copié"+(L.length>1?"s":"")+" : "+L.join(" + "))}
 
 /* ---------- photos ---------- */
 function renderVisThumbs(){const T=$("#vThumbs");T.innerHTML="";
@@ -1616,7 +1636,7 @@ function renderVisThumbs(){const T=$("#vThumbs");T.innerHTML="";
 async function visAddPhotos(e){const files=[...e.target.files];e.target.value="";if(!files.length)return;
   $("#vPhotoBtn").disabled=$("#vCamBtn").disabled=true;
   for(const f of files){try{const big=await fitPhoto(f,[[1600,.8],[1280,.74],[1024,.68]]),small=await fitPhoto(f,[[480,.72]]);
-    const tag="visite:"+(visEditing?.id||"");const id=await store.uploadPhoto(big,tag),t=await store.uploadPhoto(small,tag);visPhotos.push({id,t});renderVisThumbs()}
+    const tag="visite:"+(visEditing?.id||"");const id=await store.uploadPhoto(big,tag),t=await store.uploadPhoto(small,tag);visPhotos.push({id,t});renderVisThumbs();visTouch()}
     catch(err){toast(errMsg(err,"Une photo n’a pas pu être envoyée."))}}
   $("#vPhotoBtn").disabled=$("#vCamBtn").disabled=false}
 $("#vPhotoIn").onchange=visAddPhotos;$("#vCamIn").onchange=visAddPhotos;
@@ -1627,7 +1647,7 @@ function visText(v){const L=[],k=kindOf(v);L.push(KINDS[k].label.toUpperCase()+(
   secsOf(k).forEach(s=>{const parts=s.f.map(([k,l])=>{const x=v[k];if(x==null||x===""||(Array.isArray(x)&&!x.length))return null;if(k==="dossier"||k==="date"||k==="visiteur")return null;return l+" : "+(Array.isArray(x)?x.join(", "):typeof x==="number"?plain(x):x)}).filter(Boolean);
     if(s.rooms&&(v.pieces||[]).length)parts.unshift(...v.pieces.map(p=>[p.piece,[p.sol,p.murs,p.plafond,p.menuiserie].filter(Boolean).join(" / ")].filter(Boolean).join(" : ")));
     if(s.lots&&(v.lots||[]).length){const r=avCalc(v.lots);v.lots.forEach((lt,i)=>parts.push(lt.lot+" : "+(r.lots[i].av!=null?Math.round(r.lots[i].av)+" %":"—")+" ("+lt.sous.filter(x=>x.n).map(x=>x.n+" "+(x.av!=null?x.av+" %":"—")).join(", ")+")"));if(r.global!=null)parts.push("Avancement global : "+Math.round(r.global)+" %")}
-    if(s.refs){const rl=[...(v.refs||[]).map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+(c.code?" (code "+c.code+")":"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}),...(v.refsM||[]).filter(r=>!refEmpty(r)).map(r=>[r.d,r.tel,r.adr,r.ag?"Ag. immob":"Particulier"].filter(Boolean).join(", "))].filter(Boolean);
+    if(s.refs){const rl=[...(v.refs||[]).map(id=>{const c=items.find(x=>x.id===id);return c?(c.ref||"")+(c.code?" (code "+c.code+")":"")+" "+(c.type||"")+" "+fmt(c.price)+priceSuf(c.tx):""}),...(v.refsM||[]).filter(r=>!refEmpty(r)).map(r=>[r.code?"Code "+r.code:"",r.d,r.tel,r.adr,r.ag?"Ag. immob":"Particulier"].filter(Boolean).join(", "))].filter(Boolean);
       if(rl.length)parts.push("Références : "+rl.join(" ; "))}
     if(parts.length){L.push("");L.push(s.t.toUpperCase());parts.forEach(p=>L.push("- "+p))}});
   return L.join("\n")}
@@ -1645,6 +1665,70 @@ $("#visTemoin").onclick=()=>{const v={...(visEditing||{}),...readVisite()};$("#v
   set("f_dossier",v.dossier);set("f_date",v.date);set("f_floor",v.etage);set("f_age",numIn(v.age)!=null?plain(numIn(v.age)):"");set("f_rooms",v.piecesTot!=null?String(v.piecesTot):"");
   ensureOpt($("#f_nature"),"Expertise");$("#f_nature").value="Expertise";set("f_source","Fiche de visite "+(v.ref||""));set("f_code",v.ref||"");
   set("f_notes","Valeur estimée lors de la visite "+(v.ref||"")+(v.remarques?" – "+v.remarques:""));updCalc()};
+/* ---------- brouillon automatique des fiches (demande d'Anass du 11/12/2026) ----------
+   Une fiche commencée n'est jamais perdue. Dès qu'on y a saisi quelque chose, elle s'enregistre toute seule
+   en « Brouillon » : 2,5 s après la dernière saisie, à la fermeture (bouton Fermer, Retour du téléphone, Échap),
+   quand l'appli passe en arrière-plan, et toutes les 8 s si un remplissage automatique l'a changée.
+   Elle reste dans la liste jusqu'à « Supprimer ». Une copie est aussi gardée sur l'appareil (localStorage)
+   au cas où l'appli serait coupée avant l'envoi : elle est renvoyée à la prochaine ouverture (visDraftRestore).
+   Une fiche neuve ouverte puis fermée sans rien toucher n'est pas créée.
+   Partagé avec Constat Pro (tools/cp_draft.js) : seules visWrite, visCanDel et la clé VIS_LOCAL changent. */
+const VIS_LOCAL="vt_vis_draft";
+let visTouched=false,visBaseJ="",visNewId="",visCurId="",visAutoT=0,visLocalT=0,visChain=Promise.resolve(),visAutoN=0,visRestored=false;
+const visNewIdOf=()=>"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const visJ=o=>JSON.stringify(o);
+/* appelée par openVisite juste avant l'ouverture : l'état de départ sert de référence */
+function visDraftOpen(v){clearTimeout(visAutoT);clearTimeout(visLocalT);visTouched=false;visAutoN=0;
+  visNewId=v?"":visNewIdOf();visCurId=v?v.id:visNewId;visBaseJ=visRO?"":visJ(readVisite());
+  const a=$("#visAuto");if(a)a.textContent=""}
+/* à enregistrer : on y a touché, et le contenu a changé depuis le dernier enregistrement */
+function visShould(){return !visRO&&!!visCurId&&visTouched&&visJ(readVisite())!==visBaseJ}
+function visTouch(){if(visRO||!$("#visDlg").open)return;visTouched=true;
+  clearTimeout(visLocalT);visLocalT=setTimeout(visLocalKeep,600);
+  clearTimeout(visAutoT);visAutoT=setTimeout(()=>visAutoSave(),2500)}
+function visLocalKeep(){clearTimeout(visLocalT);if(!visShould())return;const b=visEditing;
+  LS.set(VIS_LOCAL,{uid:ME.uid,id:visEditing?.id||visNewId,kind:visKind,
+    base:b?{ref:b.ref||"",createdBy:b.createdBy||"",byName:b.byName||"",createdAt:b.createdAt||0,nPlans:b.nPlans||0,shared:!!b.shared}:null,o:readVisite(),at:Date.now()})}
+function visLocalDrop(id,at){const L=LS.get(VIS_LOCAL,null);if(L&&L.id===id&&(!at||(L.at||0)<=at))LS.set(VIS_LOCAL,null)}
+function visHHMM(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+function visDraftUi(st){const a=$("#visAuto");
+  if(a)a.textContent=(st==="queued"?"Brouillon gardé sur l’appareil (envoi au retour du réseau)":"Brouillon enregistré automatiquement")+" · "+visHHMM();
+  const v=visEditing;$("#visDel").hidden=!visCanDel();
+  $("#visTitle").textContent=(v.ref?v.ref+" · ":"")+KINDS[visKind].label+(v.dossier?" · dossier "+v.dossier:"")}
+/* enregistrement automatique : instantané pris tout de suite, écritures l'une après l'autre */
+function visAutoSave(){clearTimeout(visAutoT);if(!visShould())return Promise.resolve(true);
+  const o=readVisite(),j=visJ(o),id=visEditing?.id||visNewId,base=visEditing,at=Date.now(),isCur=()=>visCurId===id;
+  visBaseJ=j;
+  const run=visChain.then(async()=>{
+    try{const {st,doc}=await visWrite(id,o,base,at);visLocalDrop(id,at);
+      if(isCur()){visEditing={...(visEditing||{}),...doc,id};visNewId="";visAutoN++;visDraftUi(st)}
+      return true}
+    catch(e){if(isCur()){if(visBaseJ===j)visBaseJ="";const a=$("#visAuto");if(a)a.textContent="Pas encore enregistrée : gardée sur l’appareil"}return false}});
+  visChain=run.catch(()=>{});return run}
+/* au démarrage : une fiche restée sur l'appareil (appli coupée avant l'envoi) est renvoyée */
+async function visDraftRestore(){if(visRestored||!ME.uid||!fdb)return;visRestored=true;
+  const L=LS.get(VIS_LOCAL,null);if(!L||!L.o||!L.id||L.uid!==ME.uid)return;
+  if($("#visDlg").open&&visCurId===L.id)return;
+  try{const s=await visCol().doc(L.id).get(),cur=s.exists?{...s.data(),id:L.id}:null;
+    if(cur&&(cur.updatedAt||0)>=L.at){visLocalDrop(L.id);return}
+    await visWrite(L.id,L.o,cur||L.base,L.at);visLocalDrop(L.id,L.at);
+    toast("Une fiche non enregistrée a été retrouvée sur cet appareil : elle est dans la liste (Brouillon).")}
+  catch(e){visRestored=false}}
+{const D=$("#visDlg");
+  /* toute saisie dans la fiche (champs, cases, « Fiche terminée ») */
+  D.addEventListener("input",e=>{if(e.isTrusted)visTouch()});
+  D.addEventListener("change",e=>{if(e.isTrusted)visTouch()});
+  /* boutons qui changent la fiche : choix (puces), retirer une ligne / une photo, témoin ajouté, position, pièces et lots */
+  $("#visBody").addEventListener("click",e=>{if(e.isTrusted&&e.target.closest&&e.target.closest('.chips button,button[aria-label^="Retirer"],.refopt,#vRefCodeGo,#vGpsMe,#vGpsPick,.rooms button,.lotfoot button,#vLots button'))setTimeout(visTouch,0)});
+  /* Fermer, Retour du téléphone, Échap : la fiche est gardée en brouillon */
+  D.addEventListener("close",()=>{clearTimeout(visAutoT);clearTimeout(visLocalT);const sv=visShould();
+    if(sv){visLocalKeep();visAutoSave()}
+    if(sv||visAutoN)toast("Fiche gardée en brouillon : tu la retrouves dans la liste.");visAutoN=0});
+  /* appli mise en arrière-plan ou fermée : copie sur l'appareil + envoi */
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&D.open&&visShould()){visLocalKeep();visAutoSave()}});
+  window.addEventListener("pagehide",()=>{if(D.open&&visShould())visLocalKeep()});
+  /* remplissages automatiques (adresse, position…) après une saisie */
+  setInterval(()=>{if(D.open&&visShould())visAutoSave()},8000)}
 /* ===================== adresse automatique à partir des coordonnées (OpenStreetMap) ===================== */
 const GEO_CACHE={};
 const HW_RE=/^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|road)(_link)?$/;
@@ -1854,7 +1938,7 @@ async function bienPdf(v){
   title("Éléments de références :");const refs=(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean);
   /* témoin de la base : « Code 111647 · … » (sa réf. T-… seulement s'il n'a pas de code) ; référence sans code : sa description seule */
   const rb=refs.map(r=>{const ag=refOrigin(r)==="Ag. immob";return [c([r.code?"Code "+r.code:"",r.type,r.tx!=="Vente"?r.tx:"",r.surface?plain(r.surface)+" m²":"",r.price?fmt(r.price)+priceSuf(r.tx):"",!r.code&&r.ref?"("+r.ref+")":""].filter(Boolean).join(" · ")),c(val(r.contactTel)),c([r.address,r.district,r.city].filter(Boolean).join(", ")),xc(X(!ag)),xc(X(ag))]});
-  (v.refsM||[]).filter(r=>!refEmpty(r)).forEach(r=>rb.push([c(r.d||""),c(val(r.tel)),c(r.adr||""),xc(X(!r.ag)),xc(X(!!r.ag))]));
+  (v.refsM||[]).filter(r=>!refEmpty(r)).forEach(r=>rb.push([c([r.code?"Code "+r.code:"",r.d].filter(Boolean).join(" · ")),c(val(r.tel)),c(r.adr||""),xc(X(!r.ag)),xc(X(!!r.ag))]));
   while(rb.length<3)rb.push(["","","","",""]);
   tbl({head:[[c("Typologie"),c("Tél"),c("Adresse"),c("Particulier"),c("Ag. immob")]],body:rb,columnStyles:{0:{cellWidth:58},1:{cellWidth:27},3:{cellWidth:19},4:{cellWidth:19}}});
   await K.sign(v);return doc}
@@ -1882,6 +1966,7 @@ async function terrainPdf(v){
   K.valeur(v);
   title("Étude de marché & transactions :");const et=["Étude de marché complète","Étude de marché incomplète","Témoins introduits dans la carte","Étude des transactions effectuée"];
   const byType={};(v.refs||[]).map(id=>items.find(x=>x.id===id)).filter(Boolean).forEach(r=>{(byType[r.type||"Autre"]=byType[r.type||"Autre"]||[]).push(r.code||r.ref||"")});
+  {const cs=(v.refsM||[]).map(r=>r.code).filter(Boolean);if(cs.length)(byType["Éléments de référence"]=byType["Éléments de référence"]||[]).push(...cs)}
   const codeRows=Object.entries(byType).map(([t,cs])=>[c(t+" : "+cs.filter(Boolean).join(" + "),{colSpan:4})]);if(v.codesAutres)codeRows.push([c(v.codesAutres,{colSpan:4})]);
   tbl({head:[et.map(t=>c(t))],body:[et.map(l=>xc(X(on("etude").includes(l)))),[c("Codes témoins",{colSpan:4,styles:{fontStyle:"bold",fillColor:[234,241,241]}})],...(codeRows.length?codeRows:[[c("",{colSpan:4})]])]});
   title("Documents (✓ = disponible lors de la visite) :".replace("✓","coché"));const dc=["C.P","P.C","N.R","C. des charges","P. autorisé","Autre"];
@@ -2583,7 +2668,9 @@ async function ckPersist(okMsg){
       else b.update(visCol().doc(visEditing.id),{plans:pl,nPlans:pl.length,updatedAt:Date.now()});
       const st=await commitSoft(b.commit());PLANS[visEditing.id]=pl;visEditing.nPlans=pl.length;
       toast(st==="queued"?"Croquis enregistré sur l’appareil : envoi au retour du réseau.":okMsg);return true}catch(e){toast(errMsg(e,"Croquis gardé dans la fiche : enregistre la fiche."));return false}}
-  toast("Croquis gardé dans la fiche : enregistre la fiche pour le garder.");return true}
+  /* fiche neuve : le croquis l'enregistre tout de suite en brouillon (vt_draft.js) */
+  if(!visRO){visTouched=true;if(await visAutoSave()&&visEditing?.id){toast(okMsg);return true}}
+  toast("Croquis gardé dans la fiche : il sera enregistré avec elle.");return true}
 async function ckSave(){if(!CK.plan||CK.ro)return;ckEndWall();CK.plan.name=$("#ckName").value.trim()||"Croquis";CK.plan.updatedAt=Date.now();
   const p=JSON.parse(JSON.stringify(CK.plan));if(CK.idx>=0)visPlans[CK.idx]=p;else{visPlans.push(p);CK.idx=visPlans.length-1}CK.dirty=false;renderCkList();
   try{LS.set("vt_ck_draft",null)}catch(e){}await ckPersist("Croquis enregistré")}

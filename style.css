@@ -293,6 +293,12 @@ img{max-width:100%}
 .refpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px}
 .refopt{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 11px;cursor:pointer;font:inherit}
 .refopt:hover{border-color:var(--brand)}
+.refopt b{font-size:15.5px;letter-spacing:.01em}
+.refopt .refd{font-size:12.5px;font-weight:600;color:var(--brand)}
+.refhead{flex-wrap:wrap;row-gap:2px}
+.refhead #vRefCopy{margin-left:auto;white-space:nowrap}
+#vRefKNear[hidden]{display:none}
+.reft .rf-c{font-weight:600;font-variant-numeric:tabular-nums}
 .refacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .refkind{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .refkind[hidden],#vRefAdd[hidden]{display:none}
@@ -312,6 +318,7 @@ img{max-width:100%}
 .reft input,.reft select{min-width:0;font-size:16px}
 }
 #visDlg .df{flex-wrap:wrap}
+.visauto{color:var(--ok,#1a7f4b);font-weight:600}.visauto:empty{display:none}
 #printArea{display:none}
 .pickwrap{position:relative}
 #pickMap{height:min(62vh,560px);width:100%;background:var(--surface-2)}
