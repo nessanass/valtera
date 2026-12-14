@@ -1181,6 +1181,7 @@ button.kr-m{cursor:pointer}button.kr-m:focus-visible{outline:2px solid var(--bra
 .bc-ln:last-child{border-bottom:0;padding-bottom:0}
 .bc-ln span{font-size:14px;font-weight:600}.bc-ln small{display:block;font-size:12px;font-weight:400;color:#a8b3c7;margin-top:2px}
 .bc-ln b{font-size:16px;font-weight:700;white-space:nowrap}.bc-ln b.g{color:#86efac}.bc-ln b.r{color:#fca5a5}
+.bc-pro{margin-top:12px;padding:10px 12px;border-radius:12px;background:#1e293b;font-size:13px;color:#cbd5e1;line-height:1.45}.bc-pro b{color:#fff}
 .bc-forf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
 .bc-forf .btn,.bc-forf .note{grid-column:1/-1}.bc-forf .btn{min-height:46px}
 .bc-cats{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}

@@ -454,7 +454,10 @@ function kaFraisM(ym){let s=0;const cats={};for(const f of KA.frais){const m0=(f
     if(hit){const v=(+f.dh||0)/sp;s+=v;cats[f.cat]=(cats[f.cat]||0)+v}}
   return{s:kmR2(s),cats}}
 function kaForfM(ym){const f=+KM.S.forf||0;if(!(f>0))return 0;const du=KM.S.forfDu||"0000-00";return ym>=du?f:0}
-function kaCarM(ym){const g=kaMonth(ym),fo=kaForfM(ym),fr=kaFraisM(ym);return{...g,forf:fo,frais:fr.s,cats:fr.cats,res:kmR2(fo+g.part-fr.s)}}
+/* usure (dépréciation) : (prix d’achat − revente estimée) ÷ mois de garde, à partir de usDu, pendant usAns années (Bilan › Ma voiture, facultatif) */
+function kaUsM(ym){const S=KM.S,a=+S.usAch||0,r=+S.usRev||0,n=Math.round((+S.usAns||0)*12),du=S.usDu||"";
+  if(!(a>0)||!(n>0)||!(a>r)||!du||ym<du||ym>kmShift(du,n-1))return 0;return kmR2((a-r)/n)}
+function kaCarM(ym){const g=kaMonth(ym),fo=kaForfM(ym),fr=kaFraisM(ym),us=kaUsM(ym);return{...g,forf:fo,frais:fr.s,us,cats:fr.cats,res:kmR2(fo+g.part-fr.s-us)}}
 function kaFirstM(){let s=kmToday().slice(0,7);const tk=d=>{d=(d||"").slice(0,7);if(d&&d<s)s=d};
   KM.trips.forEach(t=>tk(t.date));KM.pleins.forEach(p=>tk(p.date));KM.cart.forEach(c=>tk(c.date));KA.frais.forEach(f=>tk(f.date));if(+KM.S.forf>0&&KM.S.forfDu)tk(KM.S.forfDu);return s}
 function kaRange(p){const cur=KM.cur,today=kmToday().slice(0,7),a=[];
@@ -478,7 +481,7 @@ function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(
   const V=kaCarM(cur),hasF=+S.forf>0;
   set("#hCar",(!hasF&&!KA.frais.length)?'<span class="kc-l">'+KA_IC.frais+'Ma voiture</span><p class="hc-cta">Combien la société te paie-t-elle pour la voiture ? Indique-le, ajoute tes dépenses (assurance, vignette, vidange…) et tu sauras si tu gagnes.</p><span class="hc-go">Ouvrir Ma voiture</span>'
     :'<span class="kc-l">'+KA_IC.frais+'Ma voiture · '+esc(kmMonth(cur))+'</span><div class="hc-r"><span class="hc-v '+(V.res<-0.004?"neg":"pos")+'"><small>'+(V.res<-0.004?"Tu perds":"Tu gagnes")+'</small><strong class="kn">'+kaDHh(V.res,kaSgn(V.res))+'</strong></span><span class="hc-go">Détails</span></div>'
-      +'<div class="hc-l"><span>Forfait<b class="kn">+ '+esc(kaN(V.forf))+'</b></span><span>Ta part gasoil<b class="kn">'+(V.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(V.part)))+'</b></span><span>Dépenses<b class="kn">− '+esc(kaN(V.frais))+"</b></span></div>");
+      +'<div class="hc-l"><span>Forfait<b class="kn">+ '+esc(kaN(V.forf))+'</b></span><span>Ta part gasoil<b class="kn">'+(V.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(V.part)))+'</b></span><span>Dépenses'+(V.us>0?" + usure":"")+'<b class="kn">− '+esc(kaN(V.frais+V.us))+"</b></span></div>");
   /* réservoir */
   const lit=C.res/(kmPx()||1),aut=g.gas>0?Math.floor(Math.max(0,C.res)/g.gas):0,soc=Math.max(0,C.soc),ben=Math.max(0,C.rest),tot=soc+ben;
   set("#rRes",kaDHh(C.res,kaSgn(C.res)));$("#rRes").classList.toggle("neg",C.res<-0.004);
@@ -513,34 +516,41 @@ function kaCardP(){const C=kmCardSum(),ix=+KM.S.indice||1;
 /* ---------- Bilan : Ma voiture ---------- */
 function kaBilan(){const ms=kaRange(KA.per),S=KM.S,hasF=+S.forf>0;
   $$("#bcPer [data-p]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===KA.per?"true":"false"));
-  const T={km:0,ndf:0,cons:0,part:0,forf:0,frais:0,res:0,cats:{},nF:0};
-  for(const m of ms){const V=kaCarM(m);for(const k of["km","ndf","cons","part","forf","frais","res"])T[k]+=V[k];if(V.forf>0)T.nF++;for(const c in V.cats)T.cats[c]=(T.cats[c]||0)+V.cats[c]}
-  for(const k of["ndf","cons","part","forf","frais","res"])T[k]=kmR2(T[k]);
+  const T={km:0,ndf:0,cons:0,part:0,forf:0,frais:0,us:0,res:0,cats:{},nF:0};
+  for(const m of ms){const V=kaCarM(m);for(const k of["km","ndf","cons","part","forf","frais","us","res"])T[k]+=V[k];if(V.forf>0)T.nF++;for(const c in V.cats)T.cats[c]=(T.cats[c]||0)+V.cats[c]}
+  for(const k of["ndf","cons","part","forf","frais","us","res"])T[k]=kmR2(T[k]);
   const per=KA.per==="m"?kmMonth(ms[0]):KA.per==="y"?"Année "+ms[0].slice(0,4)+" ("+(ms.length>1?kaMs(ms[0]).toLowerCase()+" → "+kaMs(ms[ms.length-1]).toLowerCase()+", ":"")+ms.length+" mois)":"Depuis "+kmMonth(ms[0]).toLowerCase()+" ("+ms.length+" mois)";
   $("#bcRes").classList.toggle("neg",T.res<-0.004);$("#bcL").textContent=T.res<-0.004?"Tu perds":"Tu gagnes";$("#bcV").innerHTML=kaDHh(T.res,kaSgn(T.res));
   $("#bcP").textContent=per+(hasF?"":" · indique le forfait de la société ci-dessous")+(ms.length>1&&hasF?" · en moyenne "+kmSg(T.res/ms.length)+" par mois":"");
   const line=(l,n,v,cls)=>'<div class="bc-ln"><span>'+l+"<small>"+n+'</small></span><b class="kn '+cls+'">'+v+"</b></div>";
   $("#bcLines").innerHTML=line("Forfait de la société",hasF?esc(T.nF+" mois × "+kmDH(S.forf)):"pas encore indiqué","+ "+esc(kaN(T.forf)),"g")
     +line("Ta part du gasoil",esc("NDF "+kaN(T.ndf)+" − consommé "+kaN(T.cons)+" · "+kmKm(T.km)),(T.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(T.part))),T.part<-0.004?"r":"g")
-    +line("Dépenses voiture",T.km>0&&T.frais>0?esc(kmF2(T.frais/T.km)+" DH par km pro"):"assurance, vignette, entretien…","− "+esc(kaN(T.frais)),"r");
+    +line("Dépenses voiture",T.km>0&&T.frais>0?esc(kmF2(T.frais/T.km)+" DH par km pro"):"assurance, vignette, entretien…","− "+esc(kaN(T.frais)),"r")
+    +(+S.usAch>0?line("Usure de la voiture",esc(kmDH(kaUsM(S.usDu||ms[0])||((+S.usAch-(+S.usRev||0))/Math.max(1,Math.round((+S.usAns||1)*12))))+" par mois"),"− "+esc(kaN(T.us)),"r"):"");
+  const O=kaOdo();if(O){const sh=Math.min(1,O.pro/O.tot),rp=kmR2(T.forf+T.part-(T.frais+T.us)*sh);
+    $("#bcLines").insertAdjacentHTML("beforeend",'<div class="bc-pro">Au compteur, '+Math.round(sh*100)+' % de tes km sont pro. En comptant seulement cette part des dépenses'+(T.us>0?" et de l’usure":"")+' : <b class="kn">'+(rp<-0.004?"tu perds ":"tu gagnes ")+esc(kmDH(Math.abs(rp)))+"</b></div>")}
   const cs=Object.entries(T.cats).sort((a,b)=>b[1]-a[1]),mx=cs.length?cs[0][1]:1;
   $("#bcCats").innerHTML=cs.length?'<div class="bc-cats">'+cs.map(([c,v])=>'<div class="bc-c"><span>'+esc(kaCat(c)[1])+'</span><i><s style="width:'+(v/mx*100).toFixed(1)+'%"></s></i><b class="kn">'+esc(kaN(v))+"</b></div>").join("")+"</div>":"";
   const fl=KA.frais.filter(f=>ms.includes((f.date||"").slice(0,7))).sort((a,b)=>kmByD(b,a));
   $("#bcList").innerHTML=fl.length?'<div class="kr-l">'+fl.map(f=>{const c=kaCat(f.cat),sp=Math.max(1,+f.sp||1);return kaRow({k:"frais",o:f,ti:c[1],sub:kmD(f.date)+(f.note?" · "+f.note:""),v:+f.dh,sg:"− ",n:sp>1?"≈ "+kmDH(f.dh/sp)+"/mois":"voiture"},true)}).join("")+"</div>"
     :'<p class="ka-empty">Aucune dépense '+(KA.per==="m"?"en "+esc(kmMonth(ms[0])):"sur cette période")+". Touche « Ajouter » : assurance, vignette, vidange, pneus…</p>";
   if(document.activeElement!==$("#bcFv"))$("#bcFv").value=+S.forf>0?S.forf:"";
-  if(document.activeElement!==$("#bcFd"))$("#bcFd").value=S.forfDu||kaFirstM()}
+  if(document.activeElement!==$("#bcFd"))$("#bcFd").value=S.forfDu||kaFirstM();
+  const fv=(id,v)=>{if(document.activeElement!==$(id))$(id).value=v};
+  fv("#bcUa",+S.usAch>0?S.usAch:"");fv("#bcUr",+S.usAch>0?(+S.usRev||0):"");fv("#bcUn",+S.usAch>0?S.usAns:"");fv("#bcUd",S.usDu||S.forfDu||kaFirstM())}
 
 /* ---------- Bilan : mois par mois ---------- */
 function kaMonths(){const cur=KM.cur,first=kaFirstM(),ms=[];for(let i=11;i>=0;i--){const m=kmShift(cur,-i);if(m>=first||i===0)ms.push(m)}
-  const R=ms.map(m=>({m,...kaCarM(m)})),T={km:0,part:0,car:0,res:0};R.forEach(r=>{T.km+=r.km;T.part+=r.part;T.car+=r.forf-r.frais;T.res+=r.res});
+  const R=ms.map(m=>({m,...kaCarM(m)})),T={km:0,part:0,car:0,res:0};R.forEach(r=>{T.km+=r.km;T.part+=r.part;T.car+=r.forf-r.frais-r.us;T.res+=r.res});
   const td=(v,c)=>'<td class="kn'+(c||"")+'">'+v+"</td>",sg=v=>(v<-0.004?"− ":"")+esc(kaN0(Math.abs(v)));
   $("#bmT").innerHTML='<table class="bm-t"><thead><tr><th scope="col" style="width:20%">Mois</th><th scope="col" style="width:15%">Km</th><th scope="col" style="width:21%">Ta part</th><th scope="col" style="width:22%">Voiture</th><th scope="col" style="width:22%">Résultat</th></tr></thead><tbody>'
-    +R.slice().reverse().map(r=>'<tr><th scope="row">'+esc(kaMs(r.m)+" "+r.m.slice(2,4))+"</th>"+td(esc(kaN0(r.km)))+td(sg(r.part))+td(sg(r.forf-r.frais))+td(sg(r.res),r.res<-0.004?" neg":" pos")+"</tr>").join("")
+    +R.slice().reverse().map(r=>'<tr><th scope="row">'+esc(kaMs(r.m)+" "+r.m.slice(2,4))+"</th>"+td(esc(kaN0(r.km)))+td(sg(r.part))+td(sg(r.forf-r.frais-r.us))+td(sg(r.res),r.res<-0.004?" neg":" pos")+"</tr>").join("")
     +'</tbody><tfoot><tr><th scope="row">Total</th>'+td(esc(kaN0(T.km)))+td(sg(T.part))+td(sg(T.car))+td(sg(T.res),T.res<-0.004?" neg":" pos")+"</tr></tfoot></table>"}
 
+/* km au compteur assez longs pour en tirer la part pro / perso : au moins 300 km et 7 jours entre le premier et le dernier compteur, et des km pro dedans */
+function kaOdo(){const O=kmOdoKm();if(!O)return null;const days=(new Date(O.to)-new Date(O.from))/864e5;return O.tot>=300&&days>=7&&O.pro>0?O:null}
 /* ---------- consommation réelle (Bilan › Ma voiture) ---------- */
-function kaCons(){const R=kmConsReal(),S=KM.S,cur=+S.conso||0,O=kmOdoKm();
+function kaCons(){const R=kmConsReal(),S=KM.S,cur=+S.conso||0,O=kaOdo();
   let h='<h2>Consommation de la voiture</h2><div class="cs-2"><div><span>Utilisée pour les calculs</span><b class="kn">'+esc(kmF2(cur))+' L/100</b><small>réglage</small></div>'
     +'<div'+(R?"":' class="na"')+'><span>Mesurée (plein à plein)</span><b class="kn">'+(R?esc(kmF2(R.l100))+" L/100":"—")+"</b><small>"+(R?R.n+" intervalle"+(R.n>1?"s":"")+" · "+esc(kmKm(R.km)):"pas encore mesurée")+"</small></div></div>";
   if(R){const gas=R.l100/100*kmPx(),net=(+S.indice||0)-gas;
@@ -601,6 +611,12 @@ document.addEventListener("click",e=>{
 window.addEventListener("hashchange",()=>{if(!KA.ks)kaGo(location.hash.slice(1),false)});
 $("#kfSp").onchange=()=>{KA.kfSpT=true};
 $("#bsBak").onclick=kaBackup;
+$("#bcUs").onsubmit=async e=>{e.preventDefault();const m=$("#bcUMsg"),a=kmR2(+$("#bcUa").value||0),r=kmR2(+$("#bcUr").value||0),n=+String($("#bcUn").value).replace(",",".")||0,d=$("#bcUd").value||kmToday().slice(0,7);
+  if(!(a>0)){try{await kmSaveS({...KM.S,usAch:0});m.textContent="Usure retirée du calcul."}catch(err){m.textContent=errMsg(err)}return}
+  if(!(n>0)){m.textContent="Indique combien d’années tu comptes garder la voiture.";return}
+  if(!(r<a)){m.textContent="La revente estimée doit être plus petite que le prix d’achat.";return}
+  try{await kmSaveS({...KM.S,usAch:a,usRev:r,usAns:n,usDu:d});m.textContent="Usure : "+kmDH((a-r)/Math.round(n*12))+" par mois pendant "+String(n).replace(".",",")+" an"+(n>1?"s":"")+", depuis "+kmMonth(d).toLowerCase()+"."}
+  catch(err){m.textContent=errMsg(err)}};
 $("#bcCons").onclick=async e=>{if(!e.target.closest("#bcUse"))return;const R=kmConsReal();if(!R)return;
   try{await kmSaveS({...KM.S,conso:R.l100});toast("Consommation : "+kmF2(R.l100)+" L/100 pour tous les calculs.")}catch(err){toast(errMsg(err))}};
 $("#kfF").onsubmit=async e=>{e.preventDefault();const m=$("#kfMsg"),date=$("#kfDate").value,dh=kmR2(+$("#kfDh").value),cat=KA.kfCat;

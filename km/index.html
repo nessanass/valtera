@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=km-v3">
+<link rel="stylesheet" href="style.css?v=km-v4">
 </head>
 <body class="ka">
 <div class="ka-gate" id="kaLoad"><div class="ka-gcard"><img src="icons/icon-192.png" alt=""><div class="ka-spin" aria-label="Chargement"></div></div></div>
@@ -159,6 +159,17 @@
                 <span class="note" id="bcFMsg" role="status"></span>
               </form>
             </section>
+            <section class="kc"><h2>Usure de la voiture</h2>
+              <p class="ka-p">Ta voiture perd de la valeur chaque année : c’est souvent la plus grosse dépense. Exemple : achetée 120 000 DH, revendue 70 000 DH après 5 ans = 833 DH par mois.</p>
+              <form class="bc-forf" id="bcUs" autocomplete="off" novalidate>
+                <label>Prix d’achat (DH)<input type="number" id="bcUa" min="0" step="1" inputmode="decimal" placeholder="ex. 120000"></label>
+                <label>Revente estimée (DH)<input type="number" id="bcUr" min="0" step="1" inputmode="decimal" placeholder="ex. 70000"></label>
+                <label>Tu la gardes (années)<input type="number" id="bcUn" min="0.5" step="0.5" inputmode="decimal" placeholder="ex. 5"></label>
+                <label>Depuis le mois<input type="month" id="bcUd"></label>
+                <button class="btn pri" type="submit">Enregistrer</button>
+                <span class="note" id="bcUMsg" role="status"></span>
+              </form>
+            </section>
           </div>
           <div class="ka-col">
             <section class="kc"><div class="ka-h2 ic"><h2>Dépenses voiture</h2><button type="button" class="ka-addb" data-add="frais"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter</button></div>
@@ -168,7 +179,7 @@
       </div>
       <div data-pane="months" hidden>
         <section class="kc"><h2>Mois par mois</h2>
-          <p class="ka-p">Ta part = NDF − gasoil consommé. Voiture = forfait de la société − dépenses voiture. Résultat = les deux ensemble.</p>
+          <p class="ka-p">Ta part = NDF − gasoil consommé. Voiture = forfait de la société − dépenses voiture − usure. Résultat = les deux ensemble.</p>
           <div class="bm-w" id="bmT"></div></section>
         <div id="bmX"></div>
       </div>
@@ -342,6 +353,6 @@
 <script src="../vendor/firebase/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="app.js?v=km-v3"></script>
+<script src="app.js?v=km-v4"></script>
 </body>
 </html>
