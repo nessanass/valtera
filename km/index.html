@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=km-v5">
+<link rel="stylesheet" href="style.css?v=km-v6">
 </head>
 <body class="ka">
 <div class="ka-gate" id="kaLoad"><div class="ka-gcard"><img src="icons/icon-192.png" alt=""><div class="ka-spin" aria-label="Chargement"></div></div></div>
@@ -62,6 +62,7 @@
     <div class="ka-wrap" id="kaWarn"></div>
 
     <section data-tab="home"><div class="ka-wrap ka-home2">
+      <a class="kh-rap" id="hRap" href="#bilan" data-go="bilan" data-seg="car" hidden></a>
       <div class="kh-big2">
         <a class="kh-soc" href="#card" data-go="card" id="hSocC">
           <span class="kh-l">Pour la société</span>
@@ -185,6 +186,7 @@
             </section>
           </div>
           <div class="ka-col">
+            <section class="kc bc-rap" id="bcRap"></section>
             <section class="kc"><div class="ka-h2 ic"><h2>Dépenses voiture</h2><button type="button" class="ka-addb" data-add="frais"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter</button></div>
               <div id="bcCats"></div><div id="bcList"></div></section>
           </div>
@@ -353,6 +355,10 @@
             <div class="km-2"><label>Date<input type="date" id="kfDate"></label><label>Montant (DH)<input type="number" id="kfDh" step="0.01" min="0" inputmode="decimal" placeholder="ex. 350"></label></div>
             <label>Détail (facultatif)<input id="kfNote" placeholder="ex. 4 pneus, vidange + filtre…"></label>
             <label class="chk"><input type="checkbox" id="kfSp"> Répartir sur 12 mois (assurance, vignette…)</label>
+            <div class="kf-nx" id="kfNx" hidden>
+              <div class="kf-l">Prochaine fois (pour le rappel, facultatif)</div>
+              <div class="km-2"><label>Date<input type="date" id="kfNd"></label><label>Ou au compteur (km)<input type="number" id="kfNk" min="0" step="1" inputmode="numeric"></label></div>
+            </div>
             <div class="km-fa"><button class="btn pri" type="submit" id="kfSave">Ajouter la dépense</button><button class="btn" type="button" id="kfDel" hidden>Supprimer</button></div>
             <span class="note" id="kfMsg" role="status"></span>
           </form>
@@ -366,6 +372,6 @@
 <script src="../vendor/firebase/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="app.js?v=km-v5"></script>
+<script src="app.js?v=km-v6"></script>
 </body>
 </html>
