@@ -332,43 +332,251 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
   $("#kmImp").onclick=()=>$("#kmImpIn").click();$("#kmImpIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)kmImport(f)};
   kmReset();kmFillSet();kmIdx();renderKm()})();
 
-/* ===================== Kilométrage : écrans, onglets, tableau de bord, connexion (après vt_km.js) ===================== */
-const KA={tab:"home",inst:null};
-const KA_TABS=["home","trips","card","more"];
+/* ===================== Kilométrage : application à part — design v2 (km-v2, 14/12/2026) =====================
+   Écrans : Accueil, Historique, bouton + (feuilles de saisie), Carte, Bilan (Ma voiture, Mois par mois, Réglages).
+   Le module vt_km.js (partagé avec l'onglet Km de Valtera) garde les calculs, les formulaires et l'écriture des trajets,
+   pleins et mouvements de la carte ; ses éléments sont déplacés ici au démarrage (kaMount) sans changer leurs identifiants.
+   « Ma voiture » (demande d'Anass du 14/12/2026) : forfait mensuel de la société (KM.S.forf depuis KM.S.forfDu, dans km_config/settings)
+   et dépenses voiture dans km_config/frais {items:[{id,date,cat,dh,note,sp,ts}]} (sp = 12 : réparti sur 12 mois).
+   Résultat d'un mois = forfait + ta part (NDF − gasoil consommé) − dépenses voiture du mois. */
+const KA={tab:"home",seg:"car",per:"m",hf:"all",inst:null,frais:[],fOn:false,ks:null,kfEdit:null,kfCat:null,kfSpT:false};
+const KA_TABS=["home","hist","card","bilan"],KA_SEGS=["car","months","set"];
+const KA_CAT=[["assur","Assurance",1],["vign","Vignette (taxe)",1],["vid","Vidange",0],["pneu","Pneus",0],["entr","Entretien / réparation",0],
+  ["vt","Visite technique",1],["lav","Lavage",0],["park","Parking / péage",0],["cred","Crédit / leasing",0],["autre","Autre",0]];
+const kaCat=id=>KA_CAT.find(c=>c[0]===id)||KA_CAT[KA_CAT.length-1];
+const KA_MS=["Janv.","Févr.","Mars","Avr.","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc."];
+const kaN=n=>(+n||0).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const kaN0=n=>Math.round(+n||0).toLocaleString("fr-FR");
+const kaDHh=(n,sg)=>(sg||"")+esc(kaN(Math.abs(n)))+' <span class="u">DH</span>';
+const kaSgn=n=>n<-0.004?"− ":"";
+const kaMs=ym=>KA_MS[+ym.slice(5,7)-1];
+const kaId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const kaSvg=d=>'<svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+"</svg>";
+const KA_IC={trip:kaSvg('<circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="5.5" r="2"/><path d="M8 18.5h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/>'),
+  pl:kaSvg('<path d="M4.5 20V5.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V20"/><path d="M3 20h13"/><path d="M14.5 9.5h1.8a1.7 1.7 0 0 1 1.7 1.7v4.6a1.5 1.5 0 0 0 3 0V8.2l-2.8-2.8"/><path d="M7.5 8h4"/>'),
+  rech:kaSvg('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M12 12.5v4M10 14.5h4"/>'),
+  out:kaSvg('<path d="M7 17L17 7M8.5 7H17v8.5"/>'),
+  perso:kaSvg('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
+  frais:kaSvg('<path d="M3.5 13.5l1.7-4.7A2 2 0 0 1 7.1 7.5h9.8a2 2 0 0 1 1.9 1.3l1.7 4.7V17h-17z"/><path d="M6 17v2M18 17v2"/>'),
+  plus:kaSvg('<path d="M12 5v14M5 12h14"/>'),redo:kaSvg('<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>')};
 
-/* ---------- onglets ---------- */
+/* ---------- onglets et segments ---------- */
 function kaGo(t,push=true){if(!KA_TABS.includes(t))t="home";KA.tab=t;
   $$("[data-tab]").forEach(s=>s.hidden=s.dataset.tab!==t);
-  $$(".ka-nav [data-go]").forEach(b=>{const on=b.dataset.go===t;b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  if(push&&location.hash!=="#"+t)history.replaceState(null,"","#"+t);
-  window.scrollTo({top:0});if(t==="home")kaDash()}
-document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;e.preventDefault();kaGo(b.dataset.go);
-  const f=b.dataset.focus&&$(b.dataset.focus);if(f)setTimeout(()=>{f.scrollIntoView({behavior:"smooth",block:"center"});f.focus({preventScroll:true})},60)});
-window.addEventListener("hashchange",()=>kaGo(location.hash.slice(1),false));
-$("#kmOutBox").onclick=()=>kaGo("card");
+  $$(".ka-tabs [data-go]").forEach(b=>{const on=b.dataset.go===t;b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  if(push&&location.hash!=="#"+t)history.replaceState(history.state,"","#"+t);
+  window.scrollTo({top:0})}
+function kaSeg(s){if(!KA_SEGS.includes(s))s="car";KA.seg=s;
+  $$(".ka-seg[role=tablist] [data-seg]").forEach(b=>b.setAttribute("aria-selected",b.dataset.seg===s?"true":"false"));
+  $$("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==s)}
 
-/* ---------- tableau de bord (Accueil) ---------- */
-function kaDash(){if(!$("#dRes"))return;const C=kmCardSum(),ix=+KM.S.indice||0,g=kmGain();
-  const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};
-  set("#dRes",kmSg(C.res));
-  const lit=C.res/(kmPx()||1),aut=g.gas>0?Math.floor(Math.max(0,C.res)/g.gas):0;
-  set("#dResN",C.res>=0?"≈ "+kmF2(lit)+" L · environ "+kmKm(aut)+" d’autonomie":"Négatif : corrige le réservoir dans « Carte »");
-  set("#dSoc",C.soc>0.004?kmDH(C.soc):"Couvert");
-  set("#dSocN",C.soc>0.004?"≈ "+kmKm(Math.ceil(C.soc/(ix||1)-1e-9))+" à faire":"les km couvrent tout");
-  const b=$("#dBen");if(b){b.textContent=C.rest>=-0.004?kmDH(Math.max(0,C.rest)):kmDH(-C.rest,"− ");b.className=C.rest>=-0.004?"g":"r"}
-  set("#dBenN",C.rest>=-0.004?"à retirer quand tu veux":"retiré d’avance");
-  set("#dBal",C.cs.length?kmDH(C.bal):"—");
-  set("#dBalN",C.cs.length?C.cs.length+" recharge"+(C.cs.length>1?"s":"")+" · "+kmDH(C.tc)+" au total":"Ajoute ta première recharge");
-  const last=C.cs[C.cs.length-1];
-  if(last){const li=+last.indice||ix||1,target=Math.round((+last.dh||0)/li),km=KM.trips.filter(t=>t.date>=last.date).reduce((s,t)=>s+(+t.km||0),0),pct=target?Math.min(100,km/target*100):0;
-    const left=target-km;set("#dCycK",left>0?kmKm(left)+" à faire":left<0?"Dépassée de "+kmKm(-left):"Atteinte");
-    set("#dCyc",kmDH(last.dh)+" le "+kmD(last.date)+" · "+kmKm(km)+" faits sur "+kmKm(target));const bar=$("#dCycBar");if(bar)bar.style.width=pct.toFixed(1)+"%"}
-  else{set("#dCycK","—");set("#dCyc","Aucune recharge");const bar=$("#dCycBar");if(bar)bar.style.width="0%"}
-  const tr=KM.trips.slice().sort((a,b)=>kmByD(b,a)).slice(0,5),box=$("#dTrips");
-  if(box)box.innerHTML=tr.length?tr.map(t=>'<div class="ka-tr"><span class="d">'+esc(kmD(t.date))+'</span><span class="x">'+esc(t.desc)+'</span><b>'+esc(kmKm(t.km))+'</b><span class="m">'+esc(kmDH(kmAmt(t)))+"</span></div>").join("")
-    :'<p class="ka-empty">Aucun trajet pour l’instant : ajoute le premier dans « Trajets ».</p>';
-  set("#kaBarMonth",kmMonth(KM.cur))}
-const _kaRender=renderKm;renderKm=function(){_kaRender();try{kaDash()}catch(e){}};
+/* ---------- feuilles de saisie (bouton +) ---------- */
+const KS_T={menu:["Ajouter","Choisis ce que tu veux enregistrer"],trip:["Trajet","km × indice = NDF"],pl:["Plein de gasoil","payé avec la carte ou en espèces"],
+  rech:["Recharge de la carte","avance de la société"],out:["Retrait de ma part","ce que tu prends sur la carte"],perso:["Il reste vraiment…","corriger le réservoir (usage perso)"],
+  frais:["Dépense voiture","assurance, vignette, vidange, pneus…"]};
+function kaPane(k){return $('.ks-pane[data-k="'+k+'"]')}
+function kaSheet(k,keep){if(!KS_T[k])k="menu";
+  if(!keep){if(k==="trip"){kmReset();$("#kmFMsg").textContent=""}else if(KM_MV[k])_kaFE(k,null);else if(k==="frais")kfReset()}
+  const ed=keep&&(k==="trip"?!!KM.edit:KM_MV[k]?!!(KM.mv&&KM.mv.id):k==="frais"?!!KA.kfEdit:false);
+  $("#ksT").textContent=(ed?"Modifier : ":"")+KS_T[k][0];$("#ksS").textContent=KS_T[k][1];
+  $$(".ks-pane").forEach(p=>p.hidden=p.dataset.k!==k);
+  kaPane(k).querySelectorAll(".note").forEach(n=>n.textContent="");
+  if(k==="menu")kaRecent();
+  const was=!!KA.ks;KA.ks=k;$("#ks").hidden=false;document.body.classList.add("ks-on");
+  if(!was)history.pushState({ks:1},"");
+  $(".ks-b").scrollTop=0;setTimeout(()=>{try{$("#ksT").focus({preventScroll:true})}catch(e){}},30)}
+function kaClose(fromPop){if(!KA.ks)return;KA.ks=null;$("#ks").hidden=true;document.body.classList.remove("ks-on");
+  if(KM.edit)kmReset();if(KM.mv&&KM.mv.id)_kaFE(KM.mv.k,null);if(KA.kfEdit)kfReset();
+  if(!fromPop&&history.state&&history.state.ks)history.back()}
+window.addEventListener("popstate",()=>{if(KA.ks)kaClose(true)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&KA.ks)kaClose()});
+/* le module écrit puis remet le formulaire à zéro et met son message : on le montre en toast et on ferme la feuille */
+function kaSaved(){const k=KA.ks;if(!k||k==="menu")return;setTimeout(()=>{if(KA.ks!==k)return;const n=kaPane(k).querySelector(".note"),tx=n&&n.textContent.trim();if(tx)toast(tx);if(n)n.textContent="";kaClose()},0)}
+const _kaFE=kmFormEdit;kmFormEdit=function(k,o){_kaFE(k,o);if(o)kaSheet(k,true)};
+const _kaPut=kmPut;kmPut=async function(col,id,obj){const r=await _kaPut(col,id,obj);kaSaved();return r};
+const _kaStop=stopKm;stopKm=function(){_kaStop();KA.fOn=false};
+function kaEditTrip(t){KM.edit=t.id;$("#kmDate").value=t.date;$("#kmDesc").value=t.desc;$("#kmKm").value=t.km;$("#kmRefs").value=t.refs||"";$("#kmK0").value=t.k0||"";$("#kmK1").value=t.k1||"";$("#kmCpt").open=!!(t.k0||t.k1);
+  $("#kmFTitle").textContent="Modifier le trajet du "+kmD(t.date);$("#kmSave").textContent="Enregistrer la modification";$("#kmCancel").hidden=false;kmSugg();kaSheet("trip",true)}
+function kaRecent(){const seen=new Set(),out=[];
+  for(const t of KM.trips.slice().sort((a,b)=>kmByD(b,a))){const n=kmNorm(t.desc);if(!n||seen.has(n))continue;seen.add(n);out.push(t);if(out.length>=3)break}
+  KA.rec=out;$("#ksRec").innerHTML=out.length?'<h3>Refaire un trajet récent</h3>'+out.map((t,i)=>'<button type="button" class="kd-r" data-rt="'+i+'">'+KA_IC.redo+'<span>'+esc(t.desc)+'</span><b class="kn">'+esc(kmKm(t.km))+"</b></button>").join(""):""}
+
+/* ---------- mouvements : liste commune (Historique, Accueil) ---------- */
+function kaItems(){const it=[],P=(o,x)=>it.push({o,date:o.date||"",ts:+o.ts||0,...x});
+  for(const t of KM.trips)P(t,{k:"trip",ti:t.desc,sub:"Trajet"+(t.refs?" · "+t.refs:"")+" · "+kmKm(t.km),v:kmAmt(t),sg:"+ ",n:"NDF"});
+  for(const p of KM.pleins)P(p,{k:"pl",ti:"Plein de gasoil",sub:(p.card===false?"Espèces":"Carte")+(p.l?" · "+kmF2(p.l)+" L":"")+(p.prix?" × "+kmF2(p.prix)+" DH/L":""),v:+p.dh,sg:"− ",n:p.card===false?"espèces":"carte"});
+  for(const c of KM.cart){const k=kmKind(c);
+    if(k==="rech")P(c,{k,ti:"Recharge carte",sub:"Avance de la société"+(c.indice?" · indice "+kmF2(c.indice):""),v:+c.dh,sg:"+ ",n:c.indice?"≈ "+kmKm((+c.dh||0)/c.indice):""});
+    else if(k==="out")P(c,{k,ti:"Retrait de ma part",sub:"Pris sur la carte",v:+c.dh,sg:"− ",n:"ma part"});
+    else P(c,{k,ti:"Correction du réservoir",sub:"Il reste vraiment "+kmDH(c.real)+(+c.dh>0?" · usage perso":""),v:Math.abs(+c.dh||0),sg:+c.dh>0?"− ":"+ ",n:"bénéfice"})}
+  for(const f of KA.frais){const c=kaCat(f.cat);P(f,{k:"frais",ti:c[1],sub:(f.note?f.note+" · ":"")+((+f.sp||1)>1?"réparti sur "+f.sp+" mois":"Dépense voiture"),v:+f.dh,sg:"− ",n:(+f.sp||1)>1?"≈ "+kmDH(f.dh/f.sp)+"/mois":"voiture"})}
+  return it.sort((a,b)=>a.date===b.date?b.ts-a.ts:a.date<b.date?1:-1)}
+function kaRow(x,act){const main='<span class="kr-i">'+KA_IC[x.k]+'</span><span class="kr-t"><b>'+esc(x.ti)+"</b><small>"+esc(x.sub)+'</small></span><span class="kr-v"><b class="kn">'+x.sg+esc(kaN(x.v))+"</b><small>"+esc(x.n)+"</small></span>";
+  if(!act)return '<div class="kr k-'+x.k+'"><div class="kr-m">'+main+"</div></div>";
+  return '<div class="kr k-'+x.k+'" data-k="'+x.k+'" data-id="'+esc(x.o.id)+'"><button type="button" class="kr-m" aria-expanded="false">'+main+'</button><div class="kr-a" hidden>'
+    +(x.k!=="perso"?'<button type="button" class="btn sm ed">Modifier</button>':"")+'<button type="button" class="btn sm kdel">Supprimer</button></div></div>'}
+function kaDayL(d){const t=kmToday(),y=new Date(Date.now()-864e5),yy=y.getFullYear()+"-"+kmP2(y.getMonth()+1)+"-"+kmP2(y.getDate());
+  const s=new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"short"});
+  return d===t?"Aujourd’hui · "+s:d===yy?"Hier · "+s:s.charAt(0).toUpperCase()+s.slice(1)}
+async function kaRowAct(e){const r=e.target.closest(".kr[data-id]");if(!r)return;const k=r.dataset.k,id=r.dataset.id;
+  if(e.target.closest(".kr-m")){const a=r.querySelector(".kr-a"),open=a.hidden;$$(".kr-a").forEach(x=>{x.hidden=true;x.previousElementSibling.setAttribute("aria-expanded","false")});a.hidden=!open;r.querySelector(".kr-m").setAttribute("aria-expanded",open?"true":"false");return}
+  const src=k==="trip"?KM.trips:k==="pl"?KM.pleins:k==="frais"?KA.frais:KM.cart,o=src.find(x=>x.id===id);if(!o)return;
+  if(e.target.closest(".ed")){if(k==="trip")kaEditTrip(o);else if(k==="frais")kfEdit(o);else kmFormEdit(k,o);return}
+  const b=e.target.closest(".kdel");if(!b||!kmSure(b))return;
+  try{if(k==="frais")await kfRemove(id);else await kmDel(k==="trip"?"km_trajets":k==="pl"?"km_pleins":"km_carte",id);toast("Supprimé.")}catch(err){toast(errMsg(err,"Échec de la suppression."))}}
+
+/* ---------- calculs par mois ---------- */
+function kaMonth(ym){const tr=KM.trips.filter(t=>t.month===ym),km=tr.reduce((s,t)=>s+(+t.km||0),0),ndf=kmR2(tr.reduce((s,t)=>s+kmAmt(t),0)),cons=kmConsT(tr);
+  return{tr,km,ndf,cons,part:kmR2(ndf-cons)}}
+function kaFraisM(ym){let s=0;const cats={};for(const f of KA.frais){const m0=(f.date||"").slice(0,7),sp=Math.max(1,+f.sp||1);if(!m0)continue;
+    let hit=false;if(sp===1)hit=m0===ym;else for(let i=0;i<sp;i++)if(kmShift(m0,i)===ym){hit=true;break}
+    if(hit){const v=(+f.dh||0)/sp;s+=v;cats[f.cat]=(cats[f.cat]||0)+v}}
+  return{s:kmR2(s),cats}}
+function kaForfM(ym){const f=+KM.S.forf||0;if(!(f>0))return 0;const du=KM.S.forfDu||"0000-00";return ym>=du?f:0}
+function kaCarM(ym){const g=kaMonth(ym),fo=kaForfM(ym),fr=kaFraisM(ym);return{...g,forf:fo,frais:fr.s,cats:fr.cats,res:kmR2(fo+g.part-fr.s)}}
+function kaFirstM(){let s=kmToday().slice(0,7);const tk=d=>{d=(d||"").slice(0,7);if(d&&d<s)s=d};
+  KM.trips.forEach(t=>tk(t.date));KM.pleins.forEach(p=>tk(p.date));KM.cart.forEach(c=>tk(c.date));KA.frais.forEach(f=>tk(f.date));if(+KM.S.forf>0&&KM.S.forfDu)tk(KM.S.forfDu);return s}
+function kaRange(p){const cur=KM.cur,today=kmToday().slice(0,7),a=[];
+  if(p==="m")return[cur];
+  if(p==="y"){const y=cur.slice(0,4),end=y===today.slice(0,4)?today:y+"-12",f=kaFirstM(),st=f>y+"-01"&&f.slice(0,4)===y?f:y+"-01";for(let m=st;m<=end;m=kmShift(m,1))a.push(m);return a.length?a:[cur]}
+  for(let m=kaFirstM();m<=today;m=kmShift(m,1))a.push(m);return a.length?a:[today]}
+
+/* ---------- Accueil ---------- */
+function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(),conso=+S.conso||0;
+  const set=(id,h)=>{const e=$(id);if(e)e.innerHTML=h};
+  set("#hPart",kaDHh(M.part,kaSgn(M.part)));$("#hPart").classList.toggle("neg",M.part<-0.004);
+  set("#hIx","Indice "+esc(kmF2(S.indice)));set("#hSub","NDF "+esc(kaN(M.ndf))+" − gasoil consommé "+esc(kaN(M.cons))+" · "+esc(kmMonth(cur)));
+  set("#hKm",esc(kaN0(M.km)));set("#hNdf",esc(kaN(M.ndf)));set("#hCons",esc(kaN(M.cons)));
+  const pl=KM.pleins.filter(p=>(p.date||"").startsWith(cur)),plT=pl.reduce((s,p)=>s+(+p.dh||0),0),plL=pl.reduce((s,p)=>s+(+p.l||0),0);
+  const mv=k=>KM.cart.filter(c=>kmKind(c)===k&&(c.date||"").startsWith(cur)),rc=mv("rech"),ot=mv("out"),sum=a=>a.reduce((s,c)=>s+(+c.dh||0),0);
+  set("#tCons",kaDHh(M.cons));set("#tConsN",M.km?"≈ "+esc(kmF2(M.km*conso/100))+" L · "+esc(kmKm(M.km)):"aucun trajet");
+  set("#tPl",kaDHh(plT));set("#tPlN",pl.length?pl.length+" plein"+(pl.length>1?"s":"")+(plL?" · "+esc(kmF2(plL))+" L":""):"aucun plein");
+  set("#tRc",kaDHh(sum(rc)));set("#tRcN",rc.length?rc.length+" recharge"+(rc.length>1?"s":"")+" carte":"aucune recharge");
+  set("#tOt",kaDHh(sum(ot)));set("#tOtN",ot.length?ot.length+" retrait"+(ot.length>1?"s":"")+" de ma part":"aucun retrait");
+  /* ma voiture */
+  const V=kaCarM(cur),hasF=+S.forf>0;
+  set("#hCar",(!hasF&&!KA.frais.length)?'<span class="kc-l">'+KA_IC.frais+'Ma voiture</span><p class="hc-cta">Combien la société te paie-t-elle pour la voiture ? Indique-le, ajoute tes dépenses (assurance, vignette, vidange…) et tu sauras si tu gagnes.</p><span class="hc-go">Ouvrir Ma voiture</span>'
+    :'<span class="kc-l">'+KA_IC.frais+'Ma voiture · '+esc(kmMonth(cur))+'</span><div class="hc-r"><span class="hc-v '+(V.res<-0.004?"neg":"pos")+'"><small>'+(V.res<-0.004?"Tu perds":"Tu gagnes")+'</small><strong class="kn">'+kaDHh(V.res,kaSgn(V.res))+'</strong></span><span class="hc-go">Détails</span></div>'
+      +'<div class="hc-l"><span>Forfait<b class="kn">+ '+esc(kaN(V.forf))+'</b></span><span>Ta part gasoil<b class="kn">'+(V.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(V.part)))+'</b></span><span>Dépenses<b class="kn">− '+esc(kaN(V.frais))+"</b></span></div>");
+  /* réservoir */
+  const lit=C.res/(kmPx()||1),aut=g.gas>0?Math.floor(Math.max(0,C.res)/g.gas):0,soc=Math.max(0,C.soc),ben=Math.max(0,C.rest),tot=soc+ben;
+  set("#rRes",kaDHh(C.res,kaSgn(C.res)));$("#rRes").classList.toggle("neg",C.res<-0.004);
+  set("#rLit",C.res>=0?"≈ "+esc(kmF2(lit))+" L":"—");set("#rAut",C.res>=0?"≈ "+esc(kmKm(aut))+" d’autonomie":"à corriger");
+  $("#rBs").style.width=(C.res>0&&tot>0?soc/tot*100:0).toFixed(1)+"%";$("#rBb").style.width=(C.res>0&&tot>0?ben/tot*100:0).toFixed(1)+"%";
+  set("#rSoc",kaDHh(soc));set("#rSocN",C.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C.soc/(+S.indice||1)-1e-9)))+" à faire pour la couvrir":"déjà couverte par tes kilomètres");
+  set("#rBenL",C.rest>=-0.004?(C.soc<-0.004?"ton bénéfice (dont "+esc(kmDH(Math.max(0,C.res)))+" dans le réservoir)":"dont ton bénéfice"):"bénéfice retiré d’avance");set("#rBen",C.rest>=-0.004?kaDHh(ben):kaDHh(C.rest,"− "));
+  /* mois par mois (6 derniers mois jusqu'au mois affiché) */
+  const ms=[];for(let i=5;i>=0;i--)ms.push(kmShift(cur,-i));const D=ms.map(m=>({m,...kaMonth(m)})),mx=Math.max(1,...D.map(d=>Math.max(d.ndf,d.cons))),today=kmToday().slice(0,7);
+  set("#hChart",D.map(d=>{const h=v=>Math.max(v>0?3:0,Math.round(v/mx*108));return '<div class="kch-c'+(d.m===today?" now":"")+'" title="'+esc(kmMonth(d.m))+" : NDF "+esc(kmDH(d.ndf))+", consommé "+esc(kmDH(d.cons))+'"><div class="kch-b"><i class="b" style="height:'+h(d.ndf)+'px"></i><i class="o" style="height:'+h(d.cons)+'px"></i></div><span class="kch-m">'+kaMs(d.m)+'</span><b class="kn'+(d.part<-0.004?" neg":"")+'">'+(d.km?(d.part<-0.004?"− ":"")+kaN0(Math.abs(d.part)):"—")+"</b></div>"}).join(""));
+  const last=kaItems().slice(0,5);set("#hLast",last.length?last.map(x=>kaRow(x,false)).join(""):'<p class="ka-empty">Aucun mouvement pour l’instant : touche + pour ajouter ton premier trajet.</p>')}
+
+/* ---------- Historique ---------- */
+function kaHist(){const cur=KM.cur,all=kaItems().filter(x=>x.date.startsWith(cur)),f=KA.hf,list=f==="all"?all:all.filter(x=>x.k===f),M=kaMonth(cur);
+  $("#hiSub").textContent=kmMonth(cur)+" · "+all.length+" mouvement"+(all.length>1?"s":"");
+  $$("#hiF [data-f]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===f?"true":"false"));
+  const pl=KM.pleins.filter(p=>(p.date||"").startsWith(cur)).reduce((s,p)=>s+(+p.dh||0),0),fr=KA.frais.filter(x=>(x.date||"").startsWith(cur)).reduce((s,x)=>s+(+x.dh||0),0);
+  $("#hiSum").innerHTML='<div><b class="kn t-trip">'+esc(kaN(M.ndf))+'</b><span>NDF · '+esc(kmKm(M.km))+'</span></div><div><b class="kn t-pl">'+esc(kaN(pl))+'</b><span>Pleins</span></div><div><b class="kn t-frais">'+esc(kaN(fr))+"</b><span>Voiture</span></div>";
+  if(!list.length){$("#hiList").innerHTML='<p class="ka-empty box">'+(all.length?"Aucun mouvement de ce type en ":"Aucun mouvement en ")+esc(kmMonth(cur))+".</p>";return}
+  const days=[];for(const x of list){let d=days[days.length-1];if(!d||d.date!==x.date){d={date:x.date,it:[]};days.push(d)}d.it.push(x)}
+  $("#hiList").innerHTML=days.map(d=>'<div class="hi-d"><h3>'+esc(kaDayL(d.date))+'</h3><div class="kc kr-l">'+d.it.map(x=>kaRow(x,true)).join("")+"</div></div>").join("")}
+
+/* ---------- Carte ---------- */
+function kaCardP(){const C=kmCardSum(),ix=+KM.S.indice||1;
+  $("#cpM").textContent=kmMonth(KM.cur);$("#cpBal").innerHTML=C.cs.length?kaDHh(C.bal,kaSgn(C.bal)):"—";$("#cpBal").classList.toggle("neg",C.bal<-0.004);
+  $("#cpR").textContent="+ "+kaN(C.tc);$("#cpP").textContent="− "+kaN(C.tp);$("#cpO").textContent="− "+kaN(C.to);
+  const last=C.cs[C.cs.length-1];let t="Ajoute ta dernière recharge pour voir le solde et les kilomètres qu’elle couvre.";
+  if(last){const li=+last.indice||ix,target=Math.round((+last.dh||0)/li),km=KM.trips.filter(x=>x.date>=last.date).reduce((s,x)=>s+(+x.km||0),0),left=target-km;
+    t="Dernière recharge : "+kmD(last.date)+" · "+kmDH(last.dh)+" = "+kmKm(target)+" · "+(left>0?kmKm(left)+" encore à justifier":left<0?"dépassée de "+kmKm(-left):"atteinte")}
+  $("#cpLast").textContent=t}
+
+/* ---------- Bilan : Ma voiture ---------- */
+function kaBilan(){const ms=kaRange(KA.per),S=KM.S,hasF=+S.forf>0;
+  $$("#bcPer [data-p]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===KA.per?"true":"false"));
+  const T={km:0,ndf:0,cons:0,part:0,forf:0,frais:0,res:0,cats:{},nF:0};
+  for(const m of ms){const V=kaCarM(m);for(const k of["km","ndf","cons","part","forf","frais","res"])T[k]+=V[k];if(V.forf>0)T.nF++;for(const c in V.cats)T.cats[c]=(T.cats[c]||0)+V.cats[c]}
+  for(const k of["ndf","cons","part","forf","frais","res"])T[k]=kmR2(T[k]);
+  const per=KA.per==="m"?kmMonth(ms[0]):KA.per==="y"?"Année "+ms[0].slice(0,4)+" ("+(ms.length>1?kaMs(ms[0]).toLowerCase()+" → "+kaMs(ms[ms.length-1]).toLowerCase()+", ":"")+ms.length+" mois)":"Depuis "+kmMonth(ms[0]).toLowerCase()+" ("+ms.length+" mois)";
+  $("#bcRes").classList.toggle("neg",T.res<-0.004);$("#bcL").textContent=T.res<-0.004?"Tu perds":"Tu gagnes";$("#bcV").innerHTML=kaDHh(T.res,kaSgn(T.res));
+  $("#bcP").textContent=per+(hasF?"":" · indique le forfait de la société ci-dessous")+(ms.length>1&&hasF?" · en moyenne "+kmSg(T.res/ms.length)+" par mois":"");
+  const line=(l,n,v,cls)=>'<div class="bc-ln"><span>'+l+"<small>"+n+'</small></span><b class="kn '+cls+'">'+v+"</b></div>";
+  $("#bcLines").innerHTML=line("Forfait de la société",hasF?esc(T.nF+" mois × "+kmDH(S.forf)):"pas encore indiqué","+ "+esc(kaN(T.forf)),"g")
+    +line("Ta part du gasoil",esc("NDF "+kaN(T.ndf)+" − consommé "+kaN(T.cons)+" · "+kmKm(T.km)),(T.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(T.part))),T.part<-0.004?"r":"g")
+    +line("Dépenses voiture",T.km>0&&T.frais>0?esc(kmF2(T.frais/T.km)+" DH par km pro"):"assurance, vignette, entretien…","− "+esc(kaN(T.frais)),"r");
+  const cs=Object.entries(T.cats).sort((a,b)=>b[1]-a[1]),mx=cs.length?cs[0][1]:1;
+  $("#bcCats").innerHTML=cs.length?'<div class="bc-cats">'+cs.map(([c,v])=>'<div class="bc-c"><span>'+esc(kaCat(c)[1])+'</span><i><s style="width:'+(v/mx*100).toFixed(1)+'%"></s></i><b class="kn">'+esc(kaN(v))+"</b></div>").join("")+"</div>":"";
+  const fl=KA.frais.filter(f=>ms.includes((f.date||"").slice(0,7))).sort((a,b)=>kmByD(b,a));
+  $("#bcList").innerHTML=fl.length?'<div class="kr-l">'+fl.map(f=>{const c=kaCat(f.cat),sp=Math.max(1,+f.sp||1);return kaRow({k:"frais",o:f,ti:c[1],sub:kmD(f.date)+(f.note?" · "+f.note:""),v:+f.dh,sg:"− ",n:sp>1?"≈ "+kmDH(f.dh/sp)+"/mois":"voiture"},true)}).join("")+"</div>"
+    :'<p class="ka-empty">Aucune dépense '+(KA.per==="m"?"en "+esc(kmMonth(ms[0])):"sur cette période")+". Touche « Ajouter » : assurance, vignette, vidange, pneus…</p>";
+  if(document.activeElement!==$("#bcFv"))$("#bcFv").value=+S.forf>0?S.forf:"";
+  if(document.activeElement!==$("#bcFd"))$("#bcFd").value=S.forfDu||kaFirstM()}
+
+/* ---------- Bilan : mois par mois ---------- */
+function kaMonths(){const cur=KM.cur,first=kaFirstM(),ms=[];for(let i=11;i>=0;i--){const m=kmShift(cur,-i);if(m>=first||i===0)ms.push(m)}
+  const R=ms.map(m=>({m,...kaCarM(m)})),T={km:0,part:0,car:0,res:0};R.forEach(r=>{T.km+=r.km;T.part+=r.part;T.car+=r.forf-r.frais;T.res+=r.res});
+  const td=(v,c)=>'<td class="kn'+(c||"")+'">'+v+"</td>",sg=v=>(v<-0.004?"− ":"")+esc(kaN0(Math.abs(v)));
+  $("#bmT").innerHTML='<table class="bm-t"><thead><tr><th scope="col" style="width:20%">Mois</th><th scope="col" style="width:15%">Km</th><th scope="col" style="width:21%">Ta part</th><th scope="col" style="width:22%">Voiture</th><th scope="col" style="width:22%">Résultat</th></tr></thead><tbody>'
+    +R.slice().reverse().map(r=>'<tr><th scope="row">'+esc(kaMs(r.m)+" "+r.m.slice(2,4))+"</th>"+td(esc(kaN0(r.km)))+td(sg(r.part))+td(sg(r.forf-r.frais))+td(sg(r.res),r.res<-0.004?" neg":" pos")+"</tr>").join("")
+    +'</tbody><tfoot><tr><th scope="row">Total</th>'+td(esc(kaN0(T.km)))+td(sg(T.part))+td(sg(T.car))+td(sg(T.res),T.res<-0.004?" neg":" pos")+"</tr></tfoot></table>"}
+
+function kaRender(){if(!$("#hPart"))return;for(const f of[kaHome,kaHist,kaCardP,kaBilan,kaMonths]){try{f()}catch(e){console.error(e)}}}
+const _kaR=renderKm;renderKm=function(){_kaR();kaRender()};
+
+/* ---------- dépenses voiture (km_config/frais) ---------- */
+function kaSaveFrais(items){KA.frais=items;kaRender();
+  return commitSoft(kmDoc("frais").set({items:items.map(f=>({id:f.id,date:f.date,cat:f.cat,dh:f.dh,note:f.note||"",sp:Math.max(1,+f.sp||1),ts:+f.ts||Date.now()})),updatedAt:Date.now()}))}
+function kfSel(id,auto){KA.kfCat=id;$$("#kfCats [data-c]").forEach(b=>b.setAttribute("aria-checked",b.dataset.c===id?"true":"false"));if(auto&&!KA.kfSpT)$("#kfSp").checked=!!kaCat(id)[2]}
+function kfReset(){KA.kfEdit=null;KA.kfSpT=false;$("#kfF").reset();$("#kfDate").value=kmToday();kfSel(null);$("#kfSave").textContent="Ajouter la dépense";$("#kfDel").hidden=true;$("#kfMsg").textContent=""}
+function kfEdit(f){kfReset();KA.kfEdit=f.id;$("#kfDate").value=f.date;$("#kfDh").value=f.dh;$("#kfNote").value=f.note||"";kfSel(f.cat,false);$("#kfSp").checked=(+f.sp||1)>1;KA.kfSpT=true;
+  $("#kfSave").textContent="Enregistrer la modification";$("#kfDel").hidden=false;kaSheet("frais",true)}
+function kfRemove(id){return kaSaveFrais(KA.frais.filter(f=>f.id!==id))}
+
+/* ---------- déplacement des éléments du module dans les écrans ---------- */
+function kaMount(){
+  const mn=$("#kmPrev").closest(".km-mnav");$("#kaMnav").replaceWith(mn);
+  $("#kaWarn").append($("#kmDenied"));
+  kaPane("trip").append($("#kmForm"));
+  for(const[k,f]of[["rech","#kmRF"],["pl","#kmPF"],["out","#kmOF"]]){const form=$(f),box=form.closest(".km-box"),p=kaPane(k);p.append(form);box.querySelectorAll(":scope > .note, :scope > .meta").forEach(n=>p.append(n))}
+  kaPane("perso").append($("#kmResF"));
+  const mv=$(".km-mv"),meta={rc:["rech","Recharges"],pl:["pl","Pleins de gasoil"],ot:["out","Retraits de ma part"]};
+  for(const cls in meta){const[k]=meta[cls],box=mv.querySelector(".km-box."+cls),bh=box.querySelector(".km-bh"),tot=bh.querySelector("b");
+    box.classList.add("k-"+k);bh.insertAdjacentHTML("afterbegin",'<span class="kr-i">'+KA_IC[k]+"</span>");
+    const add=document.createElement("button");add.type="button";add.className="ka-addb";add.dataset.add=k;add.innerHTML=KA_IC.plus+"Ajouter";bh.append(add);
+    const row=document.createElement("div");row.className="ka-mvt";row.innerHTML="<span>Ce mois</span>";row.append(tot);bh.after(row)}
+  $("#cpMv").append(mv);
+  $("#cpDet").append($("#kmCyc"),$("#kmPart"));
+  $("#bmX").append($("#kmXMonth").closest(".panel"));
+  const st=$("#kmSF").closest("details");st.open=true;$("#bsSlot").append($("#kmIxIn").closest(".panel"),st);
+  $("#kfCats").innerHTML=KA_CAT.map(c=>'<button type="button" role="radio" aria-checked="false" data-c="'+c[0]+'">'+esc(c[1])+"</button>").join("");
+  $("#kmAg").hidden=true; /* l'agenda Google reste dans Valtera pour l'instant */
+  $("#kmOutBox").onclick=()=>kaGo("card");
+  /* Annuler dans un formulaire du module : il le remet à zéro, puis on ferme la feuille */
+  [$("#kmCancel"),...$$(".km-mf [data-cancel]")].forEach(b=>b.addEventListener("click",()=>setTimeout(()=>kaClose(),0)))}
+
+/* ---------- évènements ---------- */
+document.addEventListener("click",e=>{
+  const ad=e.target.closest("[data-add]");if(ad){e.preventDefault();$("#kaMenu").hidden=true;kaSheet(ad.dataset.add||"menu");return}
+  if(e.target.closest("[data-close]")){kaClose();return}
+  const rt=e.target.closest("[data-rt]");if(rt){const t=(KA.rec||[])[+rt.dataset.rt];kaSheet("trip");if(t){$("#kmDesc").value=t.desc;$("#kmKm").value=t.km;kmSugg()}return}
+  const g=e.target.closest("[data-go]");if(g){e.preventDefault();$("#kaMenu").hidden=true;kaGo(g.dataset.go);if(g.dataset.seg)kaSeg(g.dataset.seg);return}
+  const sg=e.target.closest(".ka-seg[role=tablist] [data-seg]");if(sg){kaSeg(sg.dataset.seg);return}
+  const p=e.target.closest("#bcPer [data-p]");if(p){KA.per=p.dataset.p;kaBilan();return}
+  const f=e.target.closest("#hiF [data-f]");if(f){KA.hf=f.dataset.f;kaHist();return}
+  const c=e.target.closest("#kfCats [data-c]");if(c){kfSel(c.dataset.c,true);$("#kfMsg").textContent="";return}
+  if(e.target.closest("#hiList, #bcList"))kaRowAct(e)});
+window.addEventListener("hashchange",()=>{if(!KA.ks)kaGo(location.hash.slice(1),false)});
+$("#kfSp").onchange=()=>{KA.kfSpT=true};
+$("#kfF").onsubmit=async e=>{e.preventDefault();const m=$("#kfMsg"),date=$("#kfDate").value,dh=kmR2(+$("#kfDh").value),cat=KA.kfCat;
+  if(!cat){m.textContent="Choisis le type de dépense.";return}if(!date||!(dh>0)){m.textContent="Indique la date et le montant.";return}
+  const old=KA.kfEdit&&KA.frais.find(f=>f.id===KA.kfEdit),sp=$("#kfSp").checked?12:1;
+  const o={id:old?old.id:kaId(),date,cat,dh,note:$("#kfNote").value.replace(/\s+/g," ").trim(),sp,ts:old?old.ts||Date.now():Date.now()};
+  try{const st=await kaSaveFrais(KA.frais.filter(f=>f.id!==o.id).concat([o]));
+    toast((old?"Dépense modifiée : ":"Dépense ajoutée : ")+kaCat(cat)[1]+" · "+kmDH(dh)+(sp>1?" (≈ "+kmDH(dh/sp)+" par mois)":"")+(st==="queued"?" · envoi au retour du réseau":""));kaClose()}
+  catch(err){m.textContent=errMsg(err)}};
+$("#kfDel").onclick=async()=>{const b=$("#kfDel");if(!KA.kfEdit||!kmSure(b))return;try{await kfRemove(KA.kfEdit);toast("Dépense supprimée.");kaClose()}catch(err){$("#kfMsg").textContent=errMsg(err)}};
+$("#bcForf").onsubmit=async e=>{e.preventDefault();const m=$("#bcFMsg"),v=kmR2(+$("#bcFv").value||0),d=$("#bcFd").value;
+  if(!(v>=0)){m.textContent="Indique le montant que la société te paie par mois.";return}
+  try{await kmSaveS({...KM.S,forf:v,forfDu:d||kmToday().slice(0,7)});m.textContent=v>0?"Forfait : "+kmDH(v)+" par mois depuis "+kmMonth(d||kmToday().slice(0,7)).toLowerCase()+".":"Forfait retiré."}
+  catch(err){m.textContent=errMsg(err)}};
 
 /* ---------- écrans : chargement, connexion, accès refusé, application ---------- */
 function kaScreen(s){for(const id of["kaLoad","kaGate","kaDeny","kaApp"])$("#"+id).hidden=id!==s;document.body.classList.toggle("in-app",s==="kaApp")}
@@ -387,10 +595,12 @@ async function kaLogin(){const b=$("#kaLogin");b.disabled=true;$("#kaGateMsg").t
   try{await auth.signInWithPopup(p)}
   catch(e){if(e?.code==="auth/popup-blocked"||e?.code==="auth/operation-not-supported-in-this-environment"){try{await auth.signInWithRedirect(p);return}catch(e2){kaConnErr(e2)}}else kaConnErr(e)}
   b.disabled=false}
-async function kaLogout(){stopKm();ME.role=null;try{localStorage.removeItem("ka_ok")}catch(e){}$("#kaMenu").hidden=true;await auth.signOut()}
+async function kaLogout(){kaClose();stopKm();ME.role=null;KA.frais=[];try{localStorage.removeItem("ka_ok")}catch(e){}$("#kaMenu").hidden=true;await auth.signOut()}
 $("#kaLogin").onclick=kaLogin;$("#kaDenyOut").onclick=kaLogout;$("#kaOut").onclick=kaLogout;
 $("#kaAvBtn").onclick=e=>{e.stopPropagation();$("#kaMenu").hidden=!$("#kaMenu").hidden};
 document.addEventListener("click",e=>{if(!e.target.closest("#kaMenu"))$("#kaMenu").hidden=true});
+function kaListen(){listenKm();if(KA.fOn)return;KA.fOn=true;
+  KM.unsubs.push(kmDoc("frais").onSnapshot(d=>{KA.frais=d.exists?(d.data().items||[]).filter(f=>f&&f.id&&f.date):[];kaRender()},kmErr))}
 
 /* ---------- installer l'application ---------- */
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();KA.inst=e;$("#kaInst").hidden=false});
@@ -399,8 +609,7 @@ window.addEventListener("appinstalled",()=>{$("#kaInst").hidden=true;toast("Kilo
 
 /* ---------- démarrage ---------- */
 (function(){
-  $("#kmAg").hidden=true; /* l'agenda Google reste dans Valtera pour l'instant */
-  kaGo(location.hash.slice(1)||"home",false);
+  kaMount();kfReset();kaSeg("car");kaGo(location.hash.slice(1)||"home",false);kaRender();
   if(!window.firebase||!CFG.firebase){kaScreen("kaGate");$("#kaGateMsg").textContent="Connexion au serveur impossible : recharge la page.";return}
   firebase.initializeApp(CFG.firebase);auth=firebase.auth();fdb=firebase.firestore();
   try{fdb.settings({ignoreUndefinedProperties:true,cacheSizeBytes:100*1048576,merge:true})}catch(e){}
@@ -411,6 +620,6 @@ window.addEventListener("appinstalled",()=>{$("#kaInst").hidden=true;toast("Kilo
     kaUser(u);kaScreen("kaLoad");const r=await kaCheck(u);
     if(r==="deny"){$("#kaDenyMail").textContent=u.email||"";kaScreen("kaDeny");return}
     if(r!=="ok"){kaScreen("kaGate");$("#kaGateMsg").textContent="Pas de connexion internet : réessaie dès que le réseau revient.";return}
-    kaScreen("kaApp");kmFillSet();listenKm();renderKm()});
+    kaScreen("kaApp");kmFillSet();kaListen();renderKm()});
   if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

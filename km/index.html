@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kilométrage</title>
-<meta name="description" content="Note de frais kilométrique, carte gasoil et réservoir.">
-<meta name="theme-color" content="#0b1e3b">
+<meta name="description" content="Note de frais kilométrique, carte gasoil, réservoir et voiture.">
+<meta name="theme-color" content="#0f172a">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=km-v1">
+<link rel="stylesheet" href="style.css?v=km-v2">
 </head>
 <body class="ka">
 <div class="ka-gate" id="kaLoad"><div class="ka-gcard"><img src="icons/icon-192.png" alt=""><div class="ka-spin" aria-label="Chargement"></div></div></div>
@@ -21,8 +21,8 @@
   <div class="ka-gcard">
     <img src="icons/icon-192.png" alt="">
     <h1>Kilométrage</h1>
-    <p>Ta note de frais kilométrique, ta carte gasoil et ton réservoir, au même endroit.</p>
-    <div class="ka-feat"><span>Trajets et NDF</span><span>Carte gasoil</span><span>Réservoir</span><span>Ton bénéfice</span><span>Excel de la société</span></div>
+    <p>Ta note de frais kilométrique, ta carte gasoil, ton réservoir et ta voiture, au même endroit.</p>
+    <div class="ka-feat"><span>Trajets et NDF</span><span>Carte gasoil</span><span>Réservoir</span><span>Ma voiture</span><span>Excel de la société</span></div>
     <button class="ka-google" type="button" id="kaLogin"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuer avec Google</button>
     <p class="ka-gmsg" id="kaGateMsg" role="status"></p>
     <p class="ka-gfoot">Application privée : seul le compte propriétaire y a accès.</p>
@@ -38,30 +38,148 @@
 </div>
 <div id="kaApp" hidden>
   <header class="ka-top"><div class="ka-wrap ka-bar">
-    <a class="ka-brand" href="#home" data-go="home"><img src="icons/icon-192.png" alt=""><span><b>Kilométrage</b><small>Note de frais · carte gasoil · réservoir</small></span></a>
-    <nav class="ka-nav" aria-label="Sections">
-      <button type="button" data-go="home"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 17.5a9 9 0 1 1 17 0"/><path d="M12 14l4.2-4.2"/><circle cx="12" cy="14" r="1.6"/><path d="M6.5 11.2l1 .6M12 6.8v1.2M17.5 11.2l-1 .6"/></svg><span>Accueil</span></button>
-      <button type="button" data-go="trips"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="5.5" r="2"/><path d="M8 18.5h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/></svg><span>Trajets</span></button>
-      <button type="button" data-go="card"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19"/><path d="M6.5 15h4"/></svg><span>Carte</span></button>
-      <button type="button" data-go="more"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></svg><span>Indice &amp; Excel</span></button>
+    <a class="ka-brand" href="#home" data-go="home"><img src="icons/icon-192.png" alt=""><span><b>Kilométrage</b><small>Note de frais · carte · voiture</small></span></a>
+    <nav class="ka-tabs" aria-label="Sections">
+      <button type="button" data-go="home"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5L12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></button>
+      <button type="button" data-go="hist"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Historique</span></button>
+      <button type="button" class="ka-plus" data-add="" aria-label="Ajouter"><span class="pl"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="t">Ajouter</span></button>
+      <button type="button" data-go="card"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6.5 15h4"/></svg><span>Carte</span></button>
+      <button type="button" data-go="bilan"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg><span>Bilan</span></button>
     </nav>
     <span class="ka-sp"></span>
-    <div class="km-mnav" role="group" aria-label="Mois"><button class="btn" type="button" id="kmPrev" aria-label="Mois précédent">‹</button><b id="kmMonth">…</b><button class="btn" type="button" id="kmNext" aria-label="Mois suivant">›</button></div>
+    <div id="kaMnav"></div>
     <div class="ka-av"><button type="button" id="kaAvBtn" aria-label="Compte" aria-haspopup="menu"><span id="kaAv">?</span></button>
       <div class="ka-menu" id="kaMenu" role="menu" hidden>
         <div class="who"><b id="kaMName">—</b><span id="kaMMail"></span></div>
         <button type="button" id="kaInst" role="menuitem" hidden><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></svg>Installer l’application</button>
+        <button type="button" role="menuitem" data-go="bilan" data-seg="set"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Indice et réglages</button>
         <a href="../" role="menuitem"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Ouvrir Valtera</a>
         <button type="button" class="out" id="kaOut" role="menuitem"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10 16.5L5.5 12 10 7.5"/><path d="M5.5 12H15"/></svg>Se déconnecter</button>
       </div>
     </div>
   </div></header>
   <main class="km ka-main" id="kmView">
-    <section data-tab="home">
-      <div class="ka-band"><div class="ka-wrap"><div class="hero khero">
+    <div class="ka-wrap" id="kaWarn"></div>
+
+    <section data-tab="home"><div class="ka-wrap ka-home">
+      <div class="ka-col">
+        <section class="kh-hero" aria-label="Ta part ce mois">
+          <div class="kh-top"><div><span class="kh-l">Ta part ce mois</span><strong class="kn" id="hPart">—</strong></div><span class="kh-chip" id="hIx">Indice —</span></div>
+          <p class="kh-sub" id="hSub"></p>
+          <div class="kh-3"><div><span>Km pro</span><b class="kn" id="hKm">0</b></div><div><span>NDF (DH)</span><b class="kn" id="hNdf">0</b></div><div><span>Consommé (DH)</span><b class="kn" id="hCons">0</b></div></div>
+        </section>
+        <div class="ka-h2"><h2>Ce mois-ci</h2><a href="#hist" data-go="hist">Tout voir</a></div>
+        <div class="kh-tiles">
+          <div class="kt k-pl"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5s6 6.4 6 10.8a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5z"/></svg></span><span>Consommé</span></div><b class="kn" id="tCons">—</b><small id="tConsN"></small></div>
+          <div class="kt k-pl"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 20V5.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V20"/><path d="M3 20h13"/><path d="M14.5 9.5h1.8a1.7 1.7 0 0 1 1.7 1.7v4.6a1.5 1.5 0 0 0 3 0V8.2l-2.8-2.8"/><path d="M7.5 8h4"/></svg></span><span>Pleins payés</span></div><b class="kn" id="tPl">—</b><small id="tPlN"></small></div>
+          <div class="kt k-rech"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M12 12.5v4M10 14.5h4"/></svg></span><span>Rechargé</span></div><b class="kn" id="tRc">—</b><small id="tRcN"></small></div>
+          <div class="kt k-out"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8.5 7H17v8.5"/></svg></span><span>Retiré</span></div><b class="kn" id="tOt">—</b><small id="tOtN"></small></div>
+        </div>
+        <a class="kc kh-car" href="#bilan" data-go="bilan" data-seg="car" id="hCar"></a>
+      </div>
+      <div class="ka-col">
+        <section class="kc kh-res">
+          <div class="kh-rt"><div><span class="kc-l">Reste dans le réservoir</span><strong class="kn" id="rRes">—</strong></div><div class="kh-rr"><b class="kn" id="rLit">—</b><small id="rAut"></small></div></div>
+          <div class="kh-bar" role="img" id="rBar" aria-label="Part de la société et ton bénéfice"><i class="s" id="rBs"></i><i class="b" id="rBb"></i></div>
+          <div class="kh-rl"><span><i class="dot s"></i>dont pour la société</span><b class="kn" id="rSoc">—</b></div>
+          <small class="kh-rn" id="rSocN"></small>
+          <div class="kh-rl"><span><i class="dot b"></i><span id="rBenL">dont ton bénéfice</span></span><b class="kn" id="rBen">—</b></div>
+          <button type="button" class="ka-soft" data-add="perso"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Il reste vraiment… (corriger)</button>
+        </section>
+        <section class="kc kh-chart">
+          <div class="ka-h2 ic"><h2>Mois par mois</h2><div class="kch-lg"><span><i class="b"></i>NDF</span><span><i class="o"></i>Consommé</span></div></div>
+          <div class="kch" id="hChart"></div>
+          <div class="kch-f"><span>Chiffre sous le mois = ta part (DH)</span><a href="#bilan" data-go="bilan" data-seg="months">Bilan</a></div>
+        </section>
+        <section class="kc kh-last">
+          <div class="ka-h2 ic"><h2>Derniers mouvements</h2><a href="#hist" data-go="hist">Historique</a></div>
+          <div id="hLast"></div>
+        </section>
+      </div>
+    </div></section>
+
+    <section data-tab="hist" hidden><div class="ka-wrap">
+      <div class="ka-ph"><h1>Historique</h1><p id="hiSub"></p></div>
+      <div class="hi-f" id="hiF" role="group" aria-label="Filtrer par type">
+        <button type="button" data-f="all" aria-pressed="true">Tout</button>
+        <button type="button" class="k-trip" data-f="trip" aria-pressed="false"><i></i>Trajets</button>
+        <button type="button" class="k-pl" data-f="pl" aria-pressed="false"><i></i>Pleins</button>
+        <button type="button" class="k-rech" data-f="rech" aria-pressed="false"><i></i>Recharges</button>
+        <button type="button" class="k-out" data-f="out" aria-pressed="false"><i></i>Retraits</button>
+        <button type="button" class="k-frais" data-f="frais" aria-pressed="false"><i></i>Voiture</button>
+        <button type="button" class="k-perso" data-f="perso" aria-pressed="false"><i></i>Corrections</button>
+      </div>
+      <div class="hi-sum" id="hiSum"></div>
+      <div id="hiList"></div>
+    </div></section>
+
+    <section data-tab="card" hidden><div class="ka-wrap ka-cardp">
+      <div class="ka-ph"><h1>Carte gasoil</h1><p>Avance de la société · mouvements de <b id="cpM">—</b></p></div>
+      <div class="ka-2c">
+        <div class="ka-col">
+          <section class="cp-solde" aria-label="Solde de la carte">
+            <div class="cp-t"><span>Solde de la carte</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="32" height="22" rx="4" stroke="currentColor" stroke-width="1.5"/><rect x="5" y="7" width="8" height="6" rx="1.5" fill="#E9C46A"/></svg></div>
+            <strong class="kn" id="cpBal">—</strong>
+            <div class="cp-3"><div><span>Recharges</span><b class="kn" id="cpR">—</b></div><div><span>Pleins carte</span><b class="kn" id="cpP">—</b></div><div><span>Retraits</span><b class="kn" id="cpO">—</b></div></div>
+            <p id="cpLast"></p>
+          </section>
+          <section class="kc cp-det"><h2>Réservoir et ma part</h2><div id="cpDet"></div>
+            <button type="button" class="ka-soft" data-add="perso"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>Il reste vraiment… (corriger)</button></section>
+        </div>
+        <div class="ka-col" id="cpMv"></div>
+      </div>
+    </div></section>
+
+    <section data-tab="bilan" hidden><div class="ka-wrap">
+      <div class="ka-ph"><h1>Bilan</h1><p>Ta voiture, tes mois et tes réglages</p></div>
+      <div class="ka-seg" role="tablist" aria-label="Bilan">
+        <button type="button" role="tab" data-seg="car" aria-selected="true">Ma voiture</button>
+        <button type="button" role="tab" data-seg="months" aria-selected="false">Mois par mois</button>
+        <button type="button" role="tab" data-seg="set" aria-selected="false">Réglages</button>
+      </div>
+      <div data-pane="car">
+        <div class="ka-2c">
+          <div class="ka-col">
+            <div class="ka-seg sm" id="bcPer" role="group" aria-label="Période">
+              <button type="button" data-p="m" aria-pressed="true">Ce mois</button>
+              <button type="button" data-p="y" aria-pressed="false">Cette année</button>
+              <button type="button" data-p="all" aria-pressed="false">Depuis le début</button>
+            </div>
+            <section class="bc-res" id="bcRes" aria-live="polite">
+              <span class="bc-l" id="bcL">—</span><strong class="kn" id="bcV">—</strong><p id="bcP"></p>
+              <div class="bc-lines" id="bcLines"></div>
+            </section>
+            <section class="kc"><h2>Forfait de la société</h2>
+              <p class="ka-p">Ce que la société te paie chaque mois pour la voiture. Il entre dans ce que tu gagnes, avec ta part du gasoil.</p>
+              <form class="bc-forf" id="bcForf" autocomplete="off" novalidate>
+                <label>Montant par mois (DH)<input type="number" id="bcFv" min="0" step="1" inputmode="decimal" placeholder="ex. 2500"></label>
+                <label>Depuis le mois<input type="month" id="bcFd"></label>
+                <button class="btn pri" type="submit">Enregistrer</button>
+                <span class="note" id="bcFMsg" role="status"></span>
+              </form>
+            </section>
+          </div>
+          <div class="ka-col">
+            <section class="kc"><div class="ka-h2 ic"><h2>Dépenses voiture</h2><button type="button" class="ka-addb" data-add="frais"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter</button></div>
+              <div id="bcCats"></div><div id="bcList"></div></section>
+          </div>
+        </div>
+      </div>
+      <div data-pane="months" hidden>
+        <section class="kc"><h2>Mois par mois</h2>
+          <p class="ka-p">Ta part = NDF − gasoil consommé. Voiture = forfait de la société − dépenses voiture. Résultat = les deux ensemble.</p>
+          <div class="bm-w" id="bmT"></div></section>
+        <div id="bmX"></div>
+      </div>
+      <div data-pane="set" hidden><div id="bsSlot"></div></div>
+    </div></section>
+
+<div id="kaStore" hidden>
+  <div class="in">
+    <div class="hero khero">
       <div class="km-head">
-        <div><h2>Tableau de bord</h2><p class="meta">Note de frais kilométrique · <span id="kmNom"></span> · indice <b id="kmIx">1,50</b> DH/km · gasoil <b id="kmGx">15,90</b> DH/L · visible par toi seul</p></div>
-        
+        <div><h2>Kilométrage</h2><p class="meta">Note de frais kilométrique · <span id="kmNom"></span> · indice <b id="kmIx">1,50</b> DH/km · gasoil <b id="kmGx">15,90</b> DH/L · visible par toi seul</p></div>
+        <div class="km-mnav" role="group" aria-label="Mois"><button class="btn" type="button" id="kmPrev" aria-label="Mois précédent">‹</button><b id="kmMonth">…</b><button class="btn" type="button" id="kmNext" aria-label="Mois suivant">›</button></div>
       </div>
       <div class="km-dash">
         <div><div class="km-odo" id="kmOdo" aria-live="polite"></div><div class="km-cap">kilomètres ce mois · <span id="kmDays">0</span> jour(s)</div></div>
@@ -72,29 +190,9 @@
           <div class="km-fig k" id="kmOutBox" role="button" tabindex="0" title="Voir la carte gasoil"><span>Retiré de la carte</span><strong id="kmOutF">0,00 DH</strong><small id="kmOutN"></small></div>
         </div>
       </div>
-    </div></div></div>
-      <div class="ka-wrap">
-        <p class="km-warn" id="kmDenied" hidden>Le module n’a pas encore accès à ses données : les règles Firestore du Kilométrage doivent être publiées dans la console Firebase (projet valtera-1ad0f).</p>
-        <div class="ka-cards">
-          <a class="ka-card res" href="#card" data-go="card">
-            <span class="l"><i class="dot"></i>Réservoir</span><strong id="dRes">—</strong><small id="dResN"></small>
-            <div class="ka-split"><div><span>Pour la société</span><b id="dSoc">—</b><small id="dSocN"></small></div><div><span>Ton bénéfice</span><b id="dBen">—</b><small id="dBenN"></small></div></div>
-          </a>
-          <a class="ka-card bal" href="#card" data-go="card"><span class="l"><i class="dot"></i>Solde de la carte</span><strong id="dBal">—</strong><small id="dBalN"></small></a>
-          <a class="ka-card cyc" href="#card" data-go="card"><span class="l"><i class="dot"></i>Dernière recharge</span><strong id="dCycK">—</strong><small id="dCyc">—</small><div class="ka-bar2"><i id="dCycBar"></i></div></a>
-        </div>
-        <div class="ka-quick">
-          <button type="button" class="pri" data-go="trips" data-focus="#kmKm"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Trajet</button>
-          <button type="button" data-go="card" data-focus="#kmPDh"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 20V5.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V20"/><path d="M3 20h13"/><path d="M14.5 9.5h1.8a1.7 1.7 0 0 1 1.7 1.7v4.6a1.5 1.5 0 0 0 3 0V8.2l-2.8-2.8"/><path d="M7.5 8h4"/></svg>Plein</button>
-          <button type="button" data-go="card" data-focus="#kmRDh"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19"/><path d="M6.5 15h4"/></svg>Recharge</button>
-          <button type="button" data-go="card" data-focus="#kmODh"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>J’ai retiré</button>
-        </div>
-        <div class="panel"><h3>Derniers trajets</h3><div id="dTrips"></div><div class="ka-more"><button class="btn" type="button" data-go="trips">Tous les trajets</button></div></div>
-      </div>
-    </section>
-    <section data-tab="trips" hidden><div class="ka-wrap">
-      <div class="ka-sec-h"><div><h2>Trajets</h2><p>Ajoute tes déplacements du jour : les km se suggèrent d’après tes anciens trajets.</p></div></div>
-      <div class="km-grid">
+    </div>
+    <p class="km-warn" id="kmDenied" hidden>Le module n’a pas encore accès à ses données : les règles Firestore du Kilométrage doivent être publiées dans la console Firebase (projet valtera-1ad0f).</p>
+    <div class="km-grid">
       <form class="panel" id="kmForm" autocomplete="off" novalidate>
         <h3 id="kmFTitle">Nouveau trajet</h3>
         <div class="km-2"><label>Date<input type="date" id="kmDate"></label><label>Kilomètres<input type="number" id="kmKm" inputmode="numeric" min="1" step="1" placeholder="ex. 85"></label></div>
@@ -112,11 +210,8 @@
       </form>
       <div class="panel"><h3>Trajets de <span id="kmMName">…</span></h3><div id="kmTbl"></div></div>
     </div>
-    </div></section>
-    <section data-tab="card" hidden><div class="ka-wrap">
-      <div class="ka-sec-h"><div><h2>Carte gasoil et réservoir</h2><p>Recharges, pleins, retraits, réservoir et ton bénéfice.</p></div></div>
-      <div class="panel km-card">
-      
+    <div class="panel km-card">
+      <h3>Carte gasoil</h3>
       <p class="meta">Solde de la carte = recharges − gasoil payé avec la carte − retraits. Réservoir = pleins − gasoil consommé par les trajets (km × consommation des réglages × prix moyen du litre) : un plein l’augmente, les kilomètres le diminuent. Ma part = NDF − gasoil consommé.</p>
       <div class="km-kc">
         <div class="km-plastic"><div class="t"><span class="chipc"></span><span>Carte gasoil</span></div><div><small>Solde de la carte</small><div class="km-bal" id="kmBal">0,00 DH</div></div><div class="km-rel" id="kmKSub"></div></div>
@@ -169,10 +264,7 @@
         </section>
       </div>
     </div>
-    </div></section>
-    <section data-tab="more" hidden><div class="ka-wrap">
-      <div class="ka-sec-h"><div><h2>Indice, Excel et réglages</h2><p>Ton indice, la fiche Excel de la société et les réglages.</p></div></div>
-      <div class="panel">
+    <div class="panel">
       <h3>Prix du gasoil et indice</h3>
       <p class="meta">Tape ton indice et applique-le. Repère : prix du litre ÷ 10 (le prix du litre se met à jour avec chaque nouveau plein).</p>
       <div class="km-ixc"><label>Prix du litre (DH/L)<input type="number" id="kmIpxIn" step="0.01" min="0" inputmode="decimal"></label><span class="km-eq">÷ 10 =</span><div><span class="meta">Repère</span><strong id="kmIraw">1,59</strong></div><div class="km-ixb" id="kmIxB"></div>
@@ -184,7 +276,7 @@
       <p class="meta">Même fiche que d’habitude : Date, Descriptif, Chevaux fiscaux, Nombre de kilomètres, Indice, Montant indemnisé, Commentaire, TOTAL, avec TOTAUX et TOTAL FRAIS.</p>
       <div class="km-acts"><button class="btn pri" type="button" id="kmXMonth">Télécharger le mois</button><button class="btn" type="button" id="kmXYear">Télécharger l’année</button><span class="note" id="kmXMsg" role="status"></span></div>
     </div>
-    <details class="panel km-set" open>
+    <details class="panel km-set">
       <summary><h3>Réglages et historique</h3></summary>
       <form id="kmSF" autocomplete="off" novalidate><div class="km-sgrid">
         <label>Nom sur la fiche<input id="kmSNom"></label>
@@ -199,14 +291,51 @@
       <span class="meta" id="kmHistN"></span>
       <input type="file" id="kmImpIn" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></form>
     </details>
-    </div></section>
+  </div>
+</div>
   </main>
+  <div class="ks" id="ks" hidden>
+    <div class="ks-scrim" data-close></div>
+    <div class="ks-p" role="dialog" aria-modal="true" aria-labelledby="ksT">
+      <div class="ks-grab" aria-hidden="true"></div>
+      <div class="ks-h"><div><h2 id="ksT" tabindex="-1">Ajouter</h2><p id="ksS"></p></div><button type="button" class="ks-x" data-close aria-label="Fermer"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="ks-b km">
+        <div class="ks-pane" data-k="menu">
+          <div class="kd-g">
+            <button type="button" class="kd k-trip" data-add="trip"><span class="kd-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="5.5" r="2"/><path d="M8 18.5h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/></svg></span><span class="kd-t">Trajet</span><span class="kd-s">km ou compteur, n° de dossier</span></button>
+            <button type="button" class="kd k-pl" data-add="pl"><span class="kd-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 20V5.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V20"/><path d="M3 20h13"/><path d="M14.5 9.5h1.8a1.7 1.7 0 0 1 1.7 1.7v4.6a1.5 1.5 0 0 0 3 0V8.2l-2.8-2.8"/><path d="M7.5 8h4"/></svg></span><span class="kd-t">Plein de gasoil</span><span class="kd-s">carte ou espèces, prix du litre</span></button>
+            <button type="button" class="kd k-rech" data-add="rech"><span class="kd-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M12 12.5v4M10 14.5h4"/></svg></span><span class="kd-t">Recharge carte</span><span class="kd-s">avance de la société</span></button>
+            <button type="button" class="kd k-out" data-add="out"><span class="kd-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8.5 7H17v8.5"/></svg></span><span class="kd-t">Retrait de ma part</span><span class="kd-s">ce que je prends pour moi</span></button>
+            <button type="button" class="kd k-frais" data-add="frais"><span class="kd-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5l1.7-4.7A2 2 0 0 1 7.1 7.5h9.8a2 2 0 0 1 1.9 1.3l1.7 4.7V17h-17z"/><path d="M6 17v2M18 17v2"/><circle cx="7.5" cy="14" r=".6"/><circle cx="16.5" cy="14" r=".6"/></svg></span><span class="kd-t">Dépense voiture</span><span class="kd-s">assurance, vignette, vidange, pneus…</span></button>
+            <button type="button" class="kd k-perso" data-add="perso"><span class="kd-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="kd-t">Il reste vraiment…</span><span class="kd-s">corriger le réservoir (usage perso)</span></button>
+          </div>
+          <div class="kd-rec" id="ksRec"></div>
+        </div>
+        <div class="ks-pane km-box" data-k="trip" hidden></div>
+        <div class="ks-pane km-box" data-k="pl" hidden></div>
+        <div class="ks-pane km-box" data-k="rech" hidden></div>
+        <div class="ks-pane km-box" data-k="out" hidden></div>
+        <div class="ks-pane km-box" data-k="perso" hidden></div>
+        <div class="ks-pane" data-k="frais" hidden>
+          <form class="kf" id="kfF" autocomplete="off" novalidate>
+            <div class="kf-l" id="kfCL">Type de dépense</div>
+            <div class="kf-cats" id="kfCats" role="radiogroup" aria-labelledby="kfCL"></div>
+            <div class="km-2"><label>Date<input type="date" id="kfDate"></label><label>Montant (DH)<input type="number" id="kfDh" step="0.01" min="0" inputmode="decimal" placeholder="ex. 350"></label></div>
+            <label>Détail (facultatif)<input id="kfNote" placeholder="ex. 4 pneus, vidange + filtre…"></label>
+            <label class="chk"><input type="checkbox" id="kfSp"> Répartir sur 12 mois (assurance, vignette…)</label>
+            <div class="km-fa"><button class="btn pri" type="submit" id="kfSave">Ajouter la dépense</button><button class="btn" type="button" id="kfDel" hidden>Supprimer</button></div>
+            <span class="note" id="kfMsg" role="status"></span>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="../config.js"></script>
 <script src="../vendor/firebase/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="app.js?v=km-v1"></script>
+<script src="app.js?v=km-v2"></script>
 </body>
 </html>
