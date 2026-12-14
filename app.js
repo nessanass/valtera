@@ -2930,28 +2930,27 @@ function kmDayCheck(){const t=kmToday(),o=KM.day;if(o===t)return;KM.day=t;
   ["#kmDate","#kmPDate","#kmRDate","#kmODate"].forEach(s=>{const i=$(s);if(i&&(!i.value||i.value===o)&&!(s==="#kmDate"&&KM.edit))i.value=t});
   if(KM.cur===o.slice(0,7))KM.cur=t.slice(0,7)}
 /* carte gasoil : tout l’historique, quel que soit l’ordre des dates (recharge, pleins, retraits) */
-/* gasoil consommé (estimé) = km × consommation des réglages × prix moyen payé au litre.
-   « Ma part » suit les kilomètres : un plein ne la fait plus sauter (avant vt-v40 : NDF − gasoil payé, qui chutait à chaque plein). */
+/* gasoil estimé (km × consommation des réglages × prix moyen du litre) : seulement pour l’estimation du mois quand aucun plein n’est saisi */
 function kmPx(){const pl=KM.pleins.filter(p=>+p.l>0&&+p.dh>0),L=pl.reduce((s,p)=>s+(+p.l),0);return L>0?kmR2(pl.reduce((s,p)=>s+(+p.dh),0)/L):(+KM.S.prix||0)}
 function kmCons(km){return kmR2((+km||0)*(+KM.S.conso||0)/100*kmPx())}
+/* Compte à couvrir par les kilomètres (règle d’Anass, 14/12/2026) :
+   Reste à couvrir = gasoil payé avec la carte + retraits − NDF (km × indice). Chaque plein ou retrait l’augmente, chaque km l’enlève de l’indice.
+   Ex. : reste 77,40 + plein 550 = 627,40 à couvrir ≈ 449 km à 1,40. Négatif = déjà couvert : « Disponible » (ce qu’il peut retirer).
+   (vt-v40 avait essayé « NDF − gasoil consommé estimé » + réservoir : Anass préfère ce compte simple, sans estimation.) */
 function kmCardSum(){
   const cs=KM.cart.filter(c=>kmKind(c)==="rech").sort(kmByD),outs=KM.cart.filter(c=>c.kind==="out").sort(kmByD),cardP=KM.pleins.filter(p=>p.card!==false);
   const sum=(a,f)=>kmR2(a.reduce((s,x)=>s+(+f(x)||0),0));
-  const tr=sum(cs,c=>c.dh),tc=tr,tp=sum(cardP,p=>p.dh),tpc=sum(KM.pleins.filter(p=>p.card===false),p=>p.dh),to=sum(outs,c=>c.dh),km=KM.trips.reduce((s,t)=>s+(+t.km||0),0),ndf=sum(KM.trips,kmAmt);
-  const cons=kmCons(km),part=kmR2(ndf-cons),rest=kmR2(part+tpc-to),stock=kmR2(tp+tpc-cons);
-  return{cs,outs,cardP,tr,tc,tp,tpc,to,km,ndf,cons,part,stock,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
-function kmGain(){const S=KM.S,g=kmR2((+S.conso||0)/100*kmPx());return{ix:+S.indice||0,gas:g,net:kmR2((+S.indice||0)-g)}}
-function kmAdvKm(dh){const g=kmGain();return g.net>0.009?Math.ceil(dh/g.net-1e-9):0}
+  const tr=sum(cs,c=>c.dh),tc=tr,tp=sum(cardP,p=>p.dh),to=sum(outs,c=>c.dh),km=KM.trips.reduce((s,t)=>s+(+t.km||0),0),ndf=sum(KM.trips,kmAmt);
+  const rest=kmR2(ndf-tp-to),cover=kmR2(-rest);
+  return{cs,outs,cardP,tr,tc,tp,to,km,ndf,rest,cover,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(cover):0,lastOut:outs[outs.length-1]||null}}
+function kmAdvKm(dh){const ix=+KM.S.indice||0;return ix>0?Math.ceil(dh/ix-1e-9):0}
 const kmKind=c=>c.kind==="out"?"out":"rech";
-function kmRestTx(C){return C.rest>0.004?"Reste à retirer : "+kmDH(C.rest):C.rest<-0.004?"Avance à couvrir : "+kmDH(-C.rest)+(C.advKm?" ≈ "+kmKm(C.advKm)+" à faire":""):C.to>0?"Part entièrement retirée":"Aucun retrait pour l’instant"}
-function kmAdvTx(C){const g=kmGain();
-  return "Tu as retiré "+esc(kmDH(-C.rest))+" de plus que ta part. "+(C.advKm?"Chaque km te rapporte environ "+esc(kmF2(g.net))+" DH (indice "+esc(kmF2(g.ix))+" − gasoil ≈ "+esc(kmF2(g.gas))+" DH/km, d’après la consommation des réglages et ton prix moyen du litre) : il reste environ <b>"+kmKm(C.advKm)+"</b> à faire pour couvrir cette avance."
-    :"Avec la consommation et le prix des réglages, le gasoil coûte autant que l’indice : les km ne couvriront pas cette avance.")}
+function kmRestTx(C){return C.rest<-0.004?"Reste à couvrir : "+kmDH(C.cover)+(C.advKm?" ≈ "+kmKm(C.advKm)+" à faire":""):C.rest>0.004?"Disponible à retirer : "+kmDH(C.rest):"Tout est couvert"}
 function renderKm(){if(!$("#kmView"))return;kmDayCheck();
   const cur=KM.cur,S=KM.S;
   const list=KM.trips.filter(t=>t.month===cur).sort(kmByD),pl=KM.pleins.filter(p=>p.month===cur).sort(kmByD);
   const km=list.reduce((s,t)=>s+(+t.km||0),0),remb=kmR2(list.reduce((s,t)=>s+kmAmt(t),0));
-  const real=kmR2(pl.reduce((s,p)=>s+(+p.dh||0),0)),est=kmCons(km),gas=real>0?real:est,net=kmR2(remb-est);
+  const real=kmR2(pl.reduce((s,p)=>s+(+p.dh||0),0)),est=kmCons(km),gas=real>0?real:est,net=kmR2(remb-gas);
   $("#kmMonth").textContent=kmMonth(cur);$("#kmMName").textContent=kmMonth(cur);$("#kmDays").textContent=new Set(list.map(t=>t.date)).size;
   kmOdo(km);$("#kmRemb").textContent=kmDH(remb);$("#kmGas").textContent=kmDH(gas);$("#kmNet").textContent=kmDH(net);$("#kmNetBox").classList.toggle("neg",net<0);
   $("#kmGLab").textContent=real>0?"Gasoil payé ce mois":"Gasoil (estimation)";
@@ -2980,19 +2979,19 @@ function kmRenderCard(){
     +'<div class="kl"><span>'+(left>0?"Reste avant d’atteindre "+esc(kmDH(tot)):left<0?"Recharge dépassée de":"Recharge atteinte exactement")+'</span><b>'+kmKm(Math.abs(left))+'</b></div>'}
   else h+='<div class="km-empty">Ajoute ta dernière recharge (date et montant) pour voir le solde de la carte et les kilomètres qu’elle couvre.</div>';
   const nO=outs.length,lo=C.lastOut;
-  h+='<div class="kl sep"><span>NDF au total · '+kmKm(C.km)+'</span><b>'+esc(kmDH(C.ndf))+'</b></div>'
-    +'<div class="kl"><span>Gasoil consommé (estimé) · '+esc(String(KM.S.conso).replace(".",","))+' L/100 × '+esc(kmF2(kmPx()))+' DH/L</span><b class="r">'+esc(kmDH(C.cons,"− "))+'</b></div>'
-    +'<div class="kl big"><span>Ma part (NDF − gasoil consommé)</span><b class="'+(C.part<-0.004?"r":"g")+'">'+esc(kmSg(C.part))+'</b></div>'
-    +(C.tpc>0?'<div class="kl"><span>Pleins payés en espèces (à reprendre sur la carte)</span><b class="g">'+esc(kmDH(C.tpc,"+ "))+'</b></div>':"")
-    +'<div class="kl"><span>Déjà retiré'+(nO?" · "+nO+" retrait"+(nO>1?"s":"")+", le dernier le "+esc(kmD(lo.date)):"")+'</span><b class="'+(to>0?"r":"")+'">'+esc(kmDH(to,to>0?"− ":""))+'</b></div>'
-    +(C.rest<-0.004?'<div class="kl big w"><span>Avance à couvrir</span><b>'+esc(kmDH(-C.rest))+'</b></div><p class="km-adv">'+kmAdvTx(C)+'</p>'
-      :'<div class="kl big"><span>'+(C.rest>0.004?"Reste à retirer":to>0?"Part entièrement retirée":"Reste à retirer")+'</span><b class="'+(C.rest>0.004?"g":"")+'">'+esc(kmDH(Math.max(0,C.rest)))+'</b></div>');
-  const lit=C.stock/(kmPx()||1);
-  h+=C.stock>=-5?'<p class="km-info">Gasoil payé : '+esc(kmDH(tp+C.tpc))+', dont ≈ <b>'+esc(kmDH(Math.max(0,C.stock)))+'</b> encore dans le réservoir (≈ '+esc(kmF2(Math.max(0,lit)))+' L). Un plein ne change pas ta part : elle augmente avec les kilomètres.</p>'
-    :'<p class="km-info">Le gasoil consommé (estimé) dépasse de '+esc(kmDH(-C.stock))+' le gasoil payé : il y avait du gasoil dans le réservoir avant le début du suivi, ou la consommation des réglages ('+esc(String(KM.S.conso).replace(".",","))+' L/100) est trop haute.</p>';
+  const ix=+KM.S.indice||0;
+  h+='<div class="kl sep"><span><b>Compte à couvrir par les kilomètres</b></span><b></b></div>'
+    +'<div class="kl"><span>Gasoil payé avec la carte</span><b>'+esc(kmDH(tp,"+ "))+'</b></div>'
+    +'<div class="kl"><span>Retraits de ma part'+(nO?" · "+nO+" retrait"+(nO>1?"s":"")+", le dernier le "+esc(kmD(lo.date)):"")+'</span><b>'+esc(kmDH(to,"+ "))+'</b></div>'
+    +'<div class="kl"><span>NDF · '+kmKm(C.km)+' × indice</span><b class="g">'+esc(kmDH(C.ndf,"− "))+'</b></div>'
+    +(C.rest<-0.004?'<div class="kl big w"><span>Reste à couvrir</span><b>'+esc(kmDH(C.cover))+'</b></div>'
+        +'<p class="km-adv">≈ <b>'+kmKm(C.advKm)+'</b> à faire à l’indice '+esc(kmF2(ix))+' : chaque km enlève '+esc(kmF2(ix))+' DH. Chaque plein et chaque retrait s’ajoutent à ce montant.</p>'
+      :C.rest>0.004?'<div class="kl big"><span>Disponible (déjà couvert)</span><b class="g">'+esc(kmDH(C.rest))+'</b></div>'
+        +'<p class="km-info">Les kilomètres couvrent déjà tout le gasoil et les retraits : tu peux retirer jusqu’à <b>'+esc(kmDH(C.rest))+'</b>.</p>'
+      :'<div class="kl big"><span>Tout est couvert</span><b>0,00 DH</b></div>');
   if(cs.length&&C.bal<-0.004)h='<p class="km-adv">Le solde de la carte est négatif : une recharge manque peut-être, ou un plein payé en espèces est marqué « carte ».</p>'+h;
   $("#kmCyc").innerHTML=h;
-  KM.rest=Math.max(0,C.rest);$("#kmWHint").textContent=KM.rest>0?"« J’ai retiré ma part » sans montant enregistre le reste à retirer ("+kmDH(KM.rest)+").":""}
+  KM.rest=Math.max(0,C.rest);$("#kmWHint").textContent=KM.rest>0?"« J’ai retiré ma part » sans montant enregistre le disponible ("+kmDH(KM.rest)+").":""}
 
 /* ---------- mouvements : recharges, compléments, pleins, retraits — chacun dans sa case ---------- */
 const KM_MV={rech:{f:"#kmRF",l:"#kmLR",t:"#kmTR",a:"#kmAR",sg:"+ ",none:"Aucune recharge",n:"recharge"},
@@ -3142,10 +3141,10 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
     const ed=KM.mv&&KM.mv.k===k&&KM.mv.id?KM.cart.find(c=>c.id===KM.mv.id):null;
     if(k==="out"&&!ed&&!(dh>0))dh=kmR2(KM.rest);
     if(!date||!(dh>0)){m.textContent=k==="out"?"Rien à retirer pour l’instant : indique le montant retiré.":"Indique la date et le montant.";return}
-    const before=k==="out"&&!ed?Math.max(0,kmCardSum().rest):0,adv=kmR2(dh-before);
+    const ra=k==="out"&&!ed?kmR2(kmCardSum().rest-dh):0;
     const o=ed?{...ed,date,dh}:k==="out"?{date,dh,kind:"out",ts:Date.now()}:{date,dh,indice:+KM.S.indice||null,ts:Date.now()};delete o.id;
     try{await kmPut("km_carte",ed?ed.id:null,o);kmFormEdit(k,null);KM.cur=date.slice(0,7);
-      m.textContent=ed?"Modifié : "+kmD(date)+" · "+kmDH(dh)+".":k==="out"?"Retrait enregistré : "+kmDH(dh)+(adv>0.004?" · dont "+kmDH(adv)+" d’avance"+(kmAdvKm(adv)?" ≈ "+kmKm(kmAdvKm(adv))+" à faire.":"."):"."):"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+".";renderKm()}
+      m.textContent=ed?"Modifié : "+kmD(date)+" · "+kmDH(dh)+".":k==="out"?"Retrait enregistré : "+kmDH(dh)+(ra<-0.004?" · reste à couvrir "+kmDH(-ra)+" ≈ "+kmKm(kmAdvKm(-ra))+" à faire.":"."):"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+".";renderKm()}
     catch(err){m.textContent=errMsg(err)}};
   for(const k of["rech","out"])$(KM_MV[k].f).onsubmit=e=>mvSave(k,e);
   document.querySelectorAll(".km-mf [data-cancel]").forEach(b=>b.onclick=()=>{const k=Object.keys(KM_MV).find(x=>KM_MV[x].f==="#"+b.closest("form").id);kmFormEdit(k,null);b.closest(".km-box").querySelector(".note").textContent=""});
