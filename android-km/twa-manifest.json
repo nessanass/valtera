@@ -1,0 +1,49 @@
+{
+  "packageId": "io.github.nessanass.kilometrage",
+  "host": "nessanass.github.io",
+  "name": "Kilométrage",
+  "launcherName": "Kilométrage",
+  "display": "standalone",
+  "themeColor": "#0F172A",
+  "themeColorDark": "#0F172A",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#FFFFFF",
+  "navigationDividerColor": "#E2E8F0",
+  "navigationDividerColorDark": "#E2E8F0",
+  "backgroundColor": "#0B1E3B",
+  "enableNotifications": false,
+  "startUrl": "/valtera/km/",
+  "iconUrl": "https://nessanass.github.io/valtera/km/icons/icon-512.png",
+  "maskableIconUrl": "https://nessanass.github.io/valtera/km/icons/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "valtera"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://nessanass.github.io/valtera/km/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://nessanass.github.io/valtera/km/",
+  "minSdkVersion": 21,
+  "orientation": "default",
+  "fingerprints": [
+    {
+      "name": "kilometrage",
+      "value": "13:57:E3:2E:1D:39:EA:99:8E:B4:39:41:D7:3C:D2:13:AA:4B:B6:FA:06:C4:9E:6E:7C:4E:20:7B:2E:A9:12:BA"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

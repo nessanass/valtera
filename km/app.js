@@ -1,7 +1,7 @@
 /* ===================== Kilométrage : application à part (demande d'Anass du 14/12/2026) =====================
    Même base Firebase que Valtera (projet valtera-1ad0f) et mêmes collections km_* : aucune donnée à déplacer.
    Réservée au propriétaire : l'accès est vérifié en lisant km_config/settings (les règles Firestore refusent tout autre compte).
-   Le module de calcul est vt_km.js (partagé avec Valtera), injecté juste après ce fichier par build_km.py. */
+   Le module de calcul est vt_km.js, injecté juste après ce fichier par build_km.py. */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CFG=window.VT_CONFIG||{};
@@ -355,7 +355,7 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
 
 /* ===================== Kilométrage : application à part — design v2 (km-v2, 14/12/2026) =====================
    Écrans : Accueil, Historique, bouton + (feuilles de saisie), Carte, Bilan (Ma voiture, Mois par mois, Réglages).
-   Le module vt_km.js (partagé avec l'onglet Km de Valtera) garde les calculs, les formulaires et l'écriture des trajets,
+   Le module vt_km.js (ancien onglet Km de Valtera, qui ne sert plus qu'ici) garde les calculs, les formulaires et l'écriture des trajets,
    pleins et mouvements de la carte ; ses éléments sont déplacés ici au démarrage (kaMount) sans changer leurs identifiants.
    « Ma voiture » (demande d'Anass du 14/12/2026) : forfait mensuel de la société (KM.S.forf depuis KM.S.forfDu, dans km_config/settings)
    et dépenses voiture dans km_config/frais {items:[{id,date,cat,dh,note,sp,ts}]} (sp = 12 : réparti sur 12 mois).
@@ -628,7 +628,7 @@ function kaMount(){
   $("#bmX").append($("#kmXMonth").closest(".panel"));
   const st=$("#kmSF").closest("details");st.open=true;$("#bsSlot").append($("#kmIxIn").closest(".panel"),st);
   $("#kfCats").innerHTML=KA_CAT.map(c=>'<button type="button" role="radio" aria-checked="false" data-c="'+c[0]+'">'+esc(c[1])+"</button>").join("");
-  $("#kmAg").hidden=true; /* l'agenda Google reste dans Valtera pour l'instant */
+  $("#kmAg").hidden=true; /* agenda : impossible (agenda sur le compte Tinsa), voir CLAUDE.md */
   $("#kmOutBox").onclick=()=>kaGo("card");
   /* Annuler dans un formulaire du module : il le remet à zéro, puis on ferme la feuille */
   [$("#kmCancel"),...$$(".km-mf [data-cancel]")].forEach(b=>b.addEventListener("click",()=>setTimeout(()=>kaClose(),0)))}
