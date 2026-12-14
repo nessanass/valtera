@@ -2945,7 +2945,8 @@ function kmCardSum(){
   const sum=(a,f)=>kmR2(a.reduce((s,x)=>s+(+f(x)||0),0));
   const tr=sum(cs,c=>c.dh),tc=tr,tp=sum(cardP,p=>p.dh),tpc=sum(KM.pleins.filter(p=>p.card===false),p=>p.dh),to=sum(outs,c=>c.dh),km=KM.trips.reduce((s,t)=>s+(+t.km||0),0),ndf=sum(KM.trips,kmAmt);
   const cons=kmConsT(KM.trips),res0=kmR2(+KM.S.res0||0),res=kmR2(res0+tp+tpc-cons),part=kmR2(ndf-cons),rest=kmR2(part+tpc-to);
-  return{cs,outs,cardP,tr,tc,tp,tpc,to,km,ndf,cons,res0,res,part,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
+  const soc=kmR2(res0+tp+to-ndf);/* réservoir = part de la société (à rouler à l’indice) + bénéfice d’Anass (rest) */
+  return{cs,outs,cardP,tr,tc,tp,tpc,to,km,ndf,cons,res0,res,soc,part,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
 function kmGain(){const S=KM.S,g=kmR2((+S.conso||0)/100*kmPx());return{ix:+S.indice||0,gas:g,net:kmR2((+S.indice||0)-g)}}
 function kmAdvKm(dh){const g=kmGain();return g.net>0.009?Math.ceil(dh/g.net-1e-9):0}
 const kmKind=c=>c.kind==="out"?"out":"rech";
@@ -2992,6 +2993,10 @@ function kmRenderCard(){
     +'<div class="kl"><span>Pleins ('+nP+')</span><b>'+esc(kmDH(tp+C.tpc,"+ "))+'</b></div>'
     +'<div class="kl"><span>Consommé par les trajets · '+kmKm(C.km)+' × '+esc(cf)+' L/100, au prix de chaque plein</span><b class="r">'+esc(kmDH(C.cons,"− "))+'</b></div>'
     +'<div class="kl big"><span>Reste dans le réservoir</span><b class="'+(C.res<-0.004?"r":"")+'">'+esc(kmSg(C.res))+'</b></div>'
+    +(C.soc>0.004?'<div class="kl sub"><span>dont pour la société · ≈ '+kmKm(Math.ceil(C.soc/(+KM.S.indice||1)-1e-9))+' à faire à l’indice '+esc(kmF2(+KM.S.indice||0))+'</span><b>'+esc(kmDH(C.soc))+'</b></div>'
+      :'<div class="kl sub"><span>dont pour la société · déjà couvert par les km</span><b>0,00 DH</b></div>')
+    +(C.rest>=-0.004?'<div class="kl sub"><span>'+(C.soc<-0.004?"ton bénéfice (dont "+esc(kmDH(Math.max(0,C.res)))+" dans le réservoir)":"dont ton bénéfice")+'</span><b class="g">'+esc(kmDH(Math.max(0,C.rest)))+'</b></div>'
+      :'<div class="kl sub"><span>bénéfice déjà retiré d’avance</span><b class="r">'+esc(kmDH(-C.rest,"− "))+'</b></div>')
     +(C.res>=0?'<p class="km-info">≈ '+esc(kmF2(lit))+' L · environ '+kmKm(aut)+' d’autonomie. Un plein l’augmente, les kilomètres le diminuent.</p>'
       :'<p class="km-adv">Négatif : un plein manque, il y avait du gasoil avant le début du suivi, ou la consommation des réglages ('+esc(cf)+' L/100) est trop haute. Corrige avec le montant réel ci-dessous.</p>');
   let q='<div class="kl"><span><b>Ma part</b></span><b></b></div>'

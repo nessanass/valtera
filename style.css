@@ -869,7 +869,8 @@ dialog#ckDlg:not(#dlg):not(#view):not(#etude):not(#visDlg):not(#pickDlg){width:1
 .km-cyc .kl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px}.km-cyc .kl span{color:var(--muted)}
 .km-cyc .kl b{font-variant-numeric:tabular-nums;white-space:nowrap}.km-cyc .kl.big{border-top:1px solid var(--line);padding-top:9px;font-size:16.5px}.km-cyc .kl.big span{color:var(--ink);font-weight:600}
 .km-cyc .kl.sep{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
-.km-cyc .kl.w b{color:var(--bad)}.km-kcr{display:flex;flex-direction:column;gap:14px;min-width:0}
+.km-cyc .kl.w b{color:var(--bad)}.km-cyc .kl.sub{font-size:13.5px}.km-cyc .kl.sub span{padding-left:14px;position:relative}.km-cyc .kl.sub span::before{content:"";position:absolute;left:3px;top:.15em;bottom:.15em;border-left:2px solid var(--line)}
+.km-kcr{display:flex;flex-direction:column;gap:14px;min-width:0}
 .km-resf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:end;padding:10px 12px;border-radius:12px;border:1px dashed var(--line)}
 .km-resf .note{grid-column:1/-1}@media (max-width:640px){.km-resf{grid-template-columns:minmax(0,1fr)}}.km-resf .note:empty{display:none}
 #kmPart{border-top:1px solid var(--line);padding-top:12px}.km-info{margin:0;padding:9px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--muted)}.km-info b{color:var(--ink)}.km-adv{margin:0;padding:9px 12px;border-radius:12px;background:var(--warn-soft);border:1px solid var(--warn);font-size:13.5px;line-height:1.45}
