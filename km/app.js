@@ -15,10 +15,24 @@ function errMsg(e,fallback){const c=e?.code||"";
   if(c==="offline"||c==="unauthenticated")return "Session terminée : reconnecte-toi.";
   if(c==="resource-exhausted")return "Limite du jour atteinte sur le serveur : réessaie plus tard.";
   return fallback||"Échec de l’enregistrement, réessaie."}
+/* hors ligne (demande d'Anass du 14/12/2026 : « بلا الانترنت… ملي تدخل الانترنت كيتوفكارد ») : Firestore garde chaque écriture
+   sur le téléphone (enablePersistence) et l'envoie seul au retour du réseau. On n'attend donc jamais le serveur plus de 2,5 s :
+   la saisie est enregistrée sur l'appareil, le bandeau #kaNet compte ce qui reste à envoyer, puis « Synchronisé ». */
+const NET={pend:0,old:false,shown:false,had:false,t:null};
+function netUpd(){const el=$("#kaNet");if(!el)return;const off=!navigator.onLine,n=NET.pend,busy=n>0||NET.old;
+  clearTimeout(NET.t);
+  const show=(cls,tx)=>{el.className="ka-net "+cls;el.textContent=tx;el.hidden=false;NET.shown=true};
+  if(off){NET.had=NET.had||busy;show("off","Hors ligne · tu peux continuer : "+(n?n+" saisie"+(n>1?"s":"")+" en attente, envoyée"+(n>1?"s":"")+" ":NET.old?"saisies en attente, envoyées ":"tes saisies seront envoyées ")+"au retour d’internet.");return}
+  if(busy){NET.had=true;const tx="Envoi de "+(n?n+" saisie"+(n>1?"s":""):"tes saisies")+" faite"+(n>1||!n?"s":"")+" hors ligne…";
+    if(NET.shown)show("sync",tx);else NET.t=setTimeout(()=>{if(NET.pend>0||NET.old)show("sync",tx)},2500);return}
+  if(NET.shown&&NET.had)toast("Synchronisé : tout est enregistré en ligne.");
+  el.hidden=true;NET.shown=false;NET.had=false}
 async function commitSoft(p){
-  const r=await Promise.race([p.then(()=>"ok"),new Promise(res=>setTimeout(()=>res("queued"),navigator.onLine?10000:700))]);
+  NET.pend++;netUpd();p.then(()=>{},()=>{}).then(()=>{NET.pend=Math.max(0,NET.pend-1);netUpd()});
+  const r=await Promise.race([p.then(()=>"ok"),new Promise(res=>setTimeout(()=>res("queued"),navigator.onLine?2500:600))]);
   if(r==="queued")p.catch(e=>toast(errMsg(e,"Un enregistrement fait hors ligne a été refusé par le serveur.")));
   return r}
+window.addEventListener("online",()=>netUpd());window.addEventListener("offline",()=>netUpd());
 /* téléchargement d'un fichier (Excel de la société, sauvegarde) : même fonction que Valtera (vt_boot.js), absente de km-v1/v2 */
 async function saveFile(name,data){
   const type=name.endsWith(".csv")?"text/csv;charset=utf-8":name.endsWith(".json")?"application/json":"application/octet-stream";
@@ -678,10 +692,16 @@ function kaScreen(s){for(const id of["kaLoad","kaGate","kaDeny","kaApp"])$("#"+i
 function kaUser(u){ME.uid=u.uid;ME.email=u.email||"";ME.name=u.displayName||"";
   const ini=(ME.name||ME.email||"?").split(/[\s@.]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
   $("#kaAv").textContent=ini||"?";$("#kaMName").textContent=ME.name||"—";$("#kaMMail").textContent=ME.email}
-async function kaCheck(u){
-  try{await fdb.collection("km_config").doc("settings").get();ME.role="owner";try{localStorage.setItem("ka_ok",u.uid)}catch(e){}return "ok"}
-  catch(e){if(e&&e.code==="permission-denied")return "deny";
-    let ok=null;try{ok=localStorage.getItem("ka_ok")}catch(x){}if(ok===u.uid){ME.role="owner";return "ok"}return "err"}}
+/* accès : la 1re fois on attend la réponse du serveur ; ensuite (ka_ok = ce compte) l'appli s'ouvre tout de suite, même sans réseau,
+   et la vérification continue en arrière-plan (refusée → écran « Accès réservé »). Les données restent protégées par les règles. */
+async function kaCheck(u){let ok=null;try{ok=localStorage.getItem("ka_ok")}catch(x){}
+  const probe=fdb.collection("km_config").doc("settings").get().then(()=>{try{localStorage.setItem("ka_ok",u.uid)}catch(e){}return "ok"},e=>e&&e.code==="permission-denied"?"deny":"err");
+  if(ok===u.uid){ME.role="owner";probe.then(r=>{if(r==="deny"&&ME.uid===u.uid){try{localStorage.removeItem("ka_ok")}catch(e){}stopKm();ME.role=null;$("#kaDenyMail").textContent=u.email||"";kaScreen("kaDeny")}});return "ok"}
+  const r=await probe;if(r==="ok")ME.role="owner";return r}
+/* saisies faites hors ligne lors d'une ouverture précédente, pas encore envoyées */
+function kaPendOld(){if(!fdb||typeof fdb.waitForPendingWrites!=="function")return;let done=false;
+  fdb.waitForPendingWrites().then(()=>{done=true;if(NET.old){NET.old=false;netUpd()}},()=>{done=true});
+  setTimeout(()=>{if(!done){NET.old=true;netUpd()}},1200)}
 function kaConnErr(e){const c=e?.code||"";
   const m=c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request"?"Fenêtre de connexion fermée : réessaie.":c==="auth/popup-blocked"?"Autorise les fenêtres pop-up pour ce site, puis réessaie.":c==="auth/unauthorized-domain"?"Ce site n’est pas autorisé dans Firebase (domaines autorisés).":c==="auth/network-request-failed"?"Pas de connexion internet.":"Connexion impossible pour le moment.";
   $("#kaGateMsg").textContent=m}
@@ -715,6 +735,7 @@ window.addEventListener("appinstalled",()=>{$("#kaInst").hidden=true;toast("Kilo
     kaUser(u);kaScreen("kaLoad");const r=await kaCheck(u);
     if(r==="deny"){$("#kaDenyMail").textContent=u.email||"";kaScreen("kaDeny");return}
     if(r!=="ok"){kaScreen("kaGate");$("#kaGateMsg").textContent="Pas de connexion internet : réessaie dès que le réseau revient.";return}
-    kaScreen("kaApp");kmFillSet();kaListen();renderKm()});
-  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+    kaScreen("kaApp");kmFillSet();kaListen();renderKm();kaPendOld();netUpd()});
+  let swOk=location.protocol==="https:";try{swOk=swOk||localStorage.getItem("__sw")==="1"}catch(e){} /* __sw : tests hors ligne sur localhost */
+  if("serviceWorker" in navigator&&swOk)navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
