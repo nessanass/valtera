@@ -11,14 +11,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Valtera">
-<script src="boot.js?v=20261214121433"></script>
+<script src="boot.js?v=20261214133213"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="preload" href="vendor/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261214121433">
+<link rel="stylesheet" href="style.css?v=20261214133213">
 </head>
 <body>
 <section class="gate gut" id="gate" hidden>
@@ -192,6 +192,8 @@
           <form class="km-resf" id="kmResF" autocomplete="off" novalidate>
             <label>Il reste vraiment dans le réservoir (DH)<input type="number" id="kmResIn" step="0.01" min="0" inputmode="decimal" placeholder="ex. 77"></label>
             <button class="btn" type="submit">Corriger le réservoir</button><span class="note" role="status"></span>
+            <p class="meta km-resh">L’écart avec le calcul sort de ton bénéfice (gasoil utilisé pour toi, le week-end par exemple) ; la part de la société ne change pas.</p>
+            <div class="km-ml" id="kmResL"></div>
           </form>
           <div class="km-cyc" id="kmPart"></div>
         </div>
@@ -639,7 +641,7 @@
 <script src="vendor/firebase/firebase-app-compat.js"></script>
 <script src="vendor/firebase/firebase-auth-compat.js"></script>
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="config.js?v=20261214121433"></script>
-<script src="app.js?v=20261214121433"></script>
+<script src="config.js?v=20261214133213"></script>
+<script src="app.js?v=20261214133213"></script>
 </body>
 </html>

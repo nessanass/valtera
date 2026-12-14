@@ -2944,12 +2944,15 @@ function kmCardSum(){
   const cs=KM.cart.filter(c=>kmKind(c)==="rech").sort(kmByD),outs=KM.cart.filter(c=>c.kind==="out").sort(kmByD),cardP=KM.pleins.filter(p=>p.card!==false);
   const sum=(a,f)=>kmR2(a.reduce((s,x)=>s+(+f(x)||0),0));
   const tr=sum(cs,c=>c.dh),tc=tr,tp=sum(cardP,p=>p.dh),tpc=sum(KM.pleins.filter(p=>p.card===false),p=>p.dh),to=sum(outs,c=>c.dh),km=KM.trips.reduce((s,t)=>s+(+t.km||0),0),ndf=sum(KM.trips,kmAmt);
-  const cons=kmConsT(KM.trips),res0=kmR2(+KM.S.res0||0),res=kmR2(res0+tp+tpc-cons),part=kmR2(ndf-cons),rest=kmR2(part+tpc-to);
+  /* usage perso (vt-v44, choix d’Anass) : « Il reste vraiment … DH » enregistre l’écart (réservoir calculé − réel) dans km_carte {kind:"perso"} :
+     il sort du réservoir ET du bénéfice (gasoil pris pour lui le week-end), jamais de la part de la société ; aucun effet sur le solde de la carte. */
+  const prs=KM.cart.filter(c=>c.kind==="perso").sort(kmByD),perso=sum(prs,c=>c.dh);
+  const cons=kmConsT(KM.trips),res0=kmR2(+KM.S.res0||0),res=kmR2(res0+tp+tpc-cons-perso),part=kmR2(ndf-cons),rest=kmR2(part+tpc-to-perso);
   const soc=kmR2(res0+tp+to-ndf);/* réservoir = part de la société (à rouler à l’indice) + bénéfice d’Anass (rest) */
-  return{cs,outs,cardP,tr,tc,tp,tpc,to,km,ndf,cons,res0,res,soc,part,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
+  return{cs,outs,cardP,prs,perso,tr,tc,tp,tpc,to,km,ndf,cons,res0,res,soc,part,rest,bal:kmR2(tc-tp-to),advKm:rest<0?kmAdvKm(-rest):0,lastOut:outs[outs.length-1]||null}}
 function kmGain(){const S=KM.S,g=kmR2((+S.conso||0)/100*kmPx());return{ix:+S.indice||0,gas:g,net:kmR2((+S.indice||0)-g)}}
 function kmAdvKm(dh){const g=kmGain();return g.net>0.009?Math.ceil(dh/g.net-1e-9):0}
-const kmKind=c=>c.kind==="out"?"out":"rech";
+const kmKind=c=>c.kind==="out"?"out":c.kind==="perso"?"perso":"rech";
 function kmRestTx(C){return C.rest>0.004?"Reste à retirer : "+kmDH(C.rest):C.rest<-0.004?"Avance à couvrir : "+kmDH(-C.rest)+(C.advKm?" ≈ "+kmKm(C.advKm)+" à faire":""):C.to>0?"Part entièrement retirée":"Aucun retrait pour l’instant"}
 function kmAdvTx(C){const g=kmGain();
   return C.advKm?"Chaque km te rapporte environ "+esc(kmF2(g.net))+" DH (indice "+esc(kmF2(g.ix))+" − gasoil ≈ "+esc(kmF2(g.gas))+" DH/km) : environ <b>"+kmKm(C.advKm)+"</b> à faire pour couvrir cette avance."
@@ -2992,6 +2995,7 @@ function kmRenderCard(){
     +(C.res0?'<div class="kl"><span>Déjà dans le réservoir au départ</span><b>'+esc((C.res0<0?"− ":"+ ")+kmDH(Math.abs(C.res0)))+'</b></div>':"")
     +'<div class="kl"><span>Pleins ('+nP+')</span><b>'+esc(kmDH(tp+C.tpc,"+ "))+'</b></div>'
     +'<div class="kl"><span>Consommé par les trajets · '+kmKm(C.km)+' × '+esc(cf)+' L/100, au prix de chaque plein</span><b class="r">'+esc(kmDH(C.cons,"− "))+'</b></div>'
+    +(Math.abs(C.perso)>0.004?'<div class="kl"><span>'+(C.perso>0?"Usage perso (réservoir corrigé)":"Correction du réservoir (en plus)")+'</span><b class="'+(C.perso>0?"r":"g")+'">'+esc(kmDH(Math.abs(C.perso),C.perso>0?"− ":"+ "))+'</b></div>':"")
     +'<div class="kl big"><span>Reste dans le réservoir</span><b class="'+(C.res<-0.004?"r":"")+'">'+esc(kmSg(C.res))+'</b></div>'
     +(C.soc>0.004?'<div class="kl sub"><span>dont pour la société · ≈ '+kmKm(Math.ceil(C.soc/(+KM.S.indice||1)-1e-9))+' à faire à l’indice '+esc(kmF2(+KM.S.indice||0))+'</span><b>'+esc(kmDH(C.soc))+'</b></div>'
       :'<div class="kl sub"><span>dont pour la société · déjà couvert par les km</span><b>0,00 DH</b></div>')
@@ -3005,9 +3009,12 @@ function kmRenderCard(){
     +'<div class="kl big"><span>Ma part (NDF − gasoil consommé)</span><b class="'+(C.part<-0.004?"r":"g")+'">'+esc(kmSg(C.part))+'</b></div>'
     +(C.tpc>0?'<div class="kl"><span>Pleins payés en espèces (à reprendre sur la carte)</span><b class="g">'+esc(kmDH(C.tpc,"+ "))+'</b></div>':"")
     +'<div class="kl"><span>Déjà retiré'+(nO?" · "+nO+" retrait"+(nO>1?"s":"")+", le dernier le "+esc(kmD(lo.date)):"")+'</span><b class="'+(to>0?"r":"")+'">'+esc(kmDH(to,to>0?"− ":""))+'</b></div>'
+    +(Math.abs(C.perso)>0.004?'<div class="kl"><span>'+(C.perso>0?"Usage perso (gasoil pris sur ton bénéfice)":"Correction du réservoir (ajoutée à ton bénéfice)")+'</span><b class="'+(C.perso>0?"r":"g")+'">'+esc(kmDH(Math.abs(C.perso),C.perso>0?"− ":"+ "))+'</b></div>':"")
     +(C.rest<-0.004?'<div class="kl big w"><span>Avance à couvrir</span><b>'+esc(kmDH(-C.rest))+'</b></div><p class="km-adv">'+kmAdvTx(C)+'</p>'
       :'<div class="kl big"><span>'+(C.rest>0.004?"Reste à retirer":to>0?"Part entièrement retirée":"Reste à retirer")+'</span><b class="'+(C.rest>0.004?"g":"")+'">'+esc(kmDH(Math.max(0,C.rest)))+'</b></div>');
   $("#kmPart").innerHTML=q;
+  const pr=C.prs.slice().reverse().slice(0,6);
+  $("#kmResL").innerHTML=pr.length?'<span class="meta">Corrections enregistrées</span>'+pr.map(c=>'<div class="km-mr" data-kid="'+esc(c.id)+'"><span class="dt">'+esc(kmD(c.date))+'</span><span class="mut">réel '+esc(kmDH(c.real))+'</span><b class="'+(c.dh>0?"r":"g")+'">'+esc(kmDH(Math.abs(c.dh),c.dh>0?"− ":"+ "))+'</b><div class="km-ra"><button type="button" class="btn sm kdel">Supprimer</button></div></div>').join(""):"";
   if(cs.length&&C.bal<-0.004)h='<p class="km-adv">Le solde de la carte est négatif : une recharge manque peut-être, ou un plein payé en espèces est marqué « carte ».</p>'+h;
   $("#kmCyc").innerHTML=h;
   KM.rest=Math.max(0,C.rest);$("#kmWHint").textContent=KM.rest>0?"« J’ai retiré ma part » sans montant enregistre le reste à retirer ("+kmDH(KM.rest)+").":""}
@@ -3173,8 +3180,11 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
   /* réservoir : « Il reste vraiment … DH » → ajuste le départ (res0) pour que le reste affiché = le montant réel */
   $("#kmResF").onsubmit=async e=>{e.preventDefault();const m=$("#kmResF .note"),v=$("#kmResIn").value.trim();
     if(v===""||!(+v>=0)){m.textContent="Indique le montant de gasoil qui reste vraiment dans le réservoir (en DH).";return}
-    const C=kmCardSum(),r0=kmR2((+KM.S.res0||0)+(+v)-C.res);
-    try{await kmSaveS({...KM.S,res0:r0});$("#kmResIn").value="";m.textContent="Réservoir corrigé : "+kmDH(+v)+"."}catch(err){m.textContent=errMsg(err)}};
+    const C=kmCardSum(),real=kmR2(+v),d=kmR2(C.res-real);
+    if(Math.abs(d)<0.005){m.textContent="Le réservoir est déjà à "+kmDH(real)+" : rien à corriger.";return}
+    try{await kmPut("km_carte",null,{date:kmToday(),dh:d,real,kind:"perso",ts:Date.now()});$("#kmResIn").value="";
+      m.textContent="Réservoir : "+kmDH(real)+". "+(d>0?kmDH(d)+" retirés de ton bénéfice (usage perso).":kmDH(-d)+" ajoutés à ton bénéfice.")}catch(err){m.textContent=errMsg(err)}};
+  $("#kmResL").onclick=async e=>{const r=e.target.closest(".km-mr"),b=e.target.closest(".kdel");if(!r||!b||!kmSure(b))return;try{await kmDel("km_carte",r.dataset.kid)}catch(err){toast(errMsg(err,"Échec de la suppression."))}};
   /* export, réglages, import */
   $("#kmXMonth").onclick=()=>kmExport(false);$("#kmXYear").onclick=()=>kmExport(true);
   $("#kmSF").onsubmit=async e=>{e.preventDefault();const m=$("#kmSMsg");
