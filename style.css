@@ -887,7 +887,7 @@ dialog#ckDlg:not(#dlg):not(#view):not(#etude):not(#visDlg):not(#pickDlg){width:1
 .km-bh b{font:700 18px/1.2 var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
 .km-box.pl .km-bh b,.km-box.ot .km-bh b{color:var(--bad)}
 .km-mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
-.km-mf input{background:var(--surface)}.km-mf .chk,.km-fa{grid-column:1/-1}
+.km-mf input{background:var(--surface)}.km-mf .chk,.km-fa,.km-mf .km-ph{grid-column:1/-1}.km-mf .km-ph{margin-top:-6px;font-size:12.5px}
 .km-fa{display:flex;gap:8px;flex-wrap:wrap}.km-fa .btn.pri{flex:1 1 auto;justify-content:center}
 .km-mf.ed{outline:2px dashed var(--brand);outline-offset:6px;border-radius:10px}
 .km-ml{display:flex;flex-direction:column}

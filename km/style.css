@@ -887,7 +887,7 @@ dialog#ckDlg:not(#dlg):not(#view):not(#etude):not(#visDlg):not(#pickDlg){width:1
 .km-bh b{font:700 18px/1.2 var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
 .km-box.pl .km-bh b,.km-box.ot .km-bh b{color:var(--bad)}
 .km-mf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
-.km-mf input{background:var(--surface)}.km-mf .chk,.km-fa{grid-column:1/-1}
+.km-mf input{background:var(--surface)}.km-mf .chk,.km-fa,.km-mf .km-ph{grid-column:1/-1}.km-mf .km-ph{margin-top:-6px;font-size:12.5px}
 .km-fa{display:flex;gap:8px;flex-wrap:wrap}.km-fa .btn.pri{flex:1 1 auto;justify-content:center}
 .km-mf.ed{outline:2px dashed var(--brand);outline-offset:6px;border-radius:10px}
 .km-ml{display:flex;flex-direction:column}
@@ -1159,6 +1159,15 @@ button.kr-m{cursor:pointer}button.kr-m:focus-visible{outline:2px solid var(--bra
 .ka-cardp .km-mr .km-ra .btn{min-height:36px;padding:0 12px;border-radius:10px}.ka-cardp .km-mr b{font-size:15px}
 .cp-det .km-cyc .kl{font-size:13.5px}
 
+/* consommation réelle */
+.bc-cons{display:flex;flex-direction:column;gap:12px}.bc-cons>h2{margin:0}
+.cs-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cs-2>div{background:var(--line2);border-radius:14px;padding:12px}.cs-2>div+div{background:var(--s-pl)}.cs-2>div.na{background:var(--line2)}
+.cs-2 span{display:block;font-size:12px;color:#475569}.cs-2 b{display:block;font-size:20px;font-weight:700;margin-top:3px}.cs-2 small{font-size:12px;color:var(--muted)}
+.bc-cons .ka-p{margin:0}.ka-p.sm{font-size:12.5px}.bc-cons .btn{min-height:46px}
+.ka-ok{margin:0;font-size:13.5px;color:var(--ok);font-weight:600}
+.cs-km{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line2);padding-top:10px;font-size:13px;color:#475569}.cs-km b{color:var(--ink);white-space:nowrap}
+#bsBak{min-height:48px;gap:8px}#bsBak .ka-ic{width:18px;height:18px}
 /* bilan */
 .ka-seg{display:flex;gap:4px;background:#e7ebf1;border-radius:14px;padding:4px}
 .ka-seg button{flex:1;min-height:40px;border:0;border-radius:10px;background:transparent;color:#475569;font:600 13.5px/1.2 var(--f-body);cursor:pointer;padding:0 6px}

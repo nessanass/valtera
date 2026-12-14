@@ -11,14 +11,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Valtera">
-<script src="boot.js?v=20261214133213"></script>
+<script src="boot.js?v=20261214152821"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="preload" href="vendor/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261214133213">
+<link rel="stylesheet" href="style.css?v=20261214152821">
 </head>
 <body>
 <section class="gate gut" id="gate" hidden>
@@ -217,6 +217,9 @@
             <label>Montant payé (DH)<input type="number" id="kmPDh" step="0.01" min="0" inputmode="decimal" placeholder="450"></label>
             <label>Prix du litre (DH/L)<input type="number" id="kmPPx" step="0.01" min="0" inputmode="decimal"></label>
             <label>Litres (calculés)<input type="number" id="kmPL" step="0.01" min="0" inputmode="decimal"></label>
+            <label>Compteur (km)<input type="number" id="kmPOdo" step="1" min="0" inputmode="numeric" placeholder="facultatif"></label>
+            <label class="chk"><input type="checkbox" id="kmPFull"> Plein complet (réservoir rempli)</label>
+            <span class="meta km-ph">Compteur + plein complet à chaque fois que tu remplis : la consommation réelle se calcule de plein complet à plein complet.</span>
             <label class="chk"><input type="checkbox" id="kmPCard" checked> Payé avec la carte</label>
             <div class="km-fa"><button class="btn pri" type="submit">Ajouter le plein</button><button class="btn" type="button" data-cancel hidden>Annuler</button></div>
           </form>
@@ -641,7 +644,7 @@
 <script src="vendor/firebase/firebase-app-compat.js"></script>
 <script src="vendor/firebase/firebase-auth-compat.js"></script>
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="config.js?v=20261214133213"></script>
-<script src="app.js?v=20261214133213"></script>
+<script src="config.js?v=20261214152821"></script>
+<script src="app.js?v=20261214152821"></script>
 </body>
 </html>
