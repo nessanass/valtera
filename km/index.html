@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=km-v4">
+<link rel="stylesheet" href="style.css?v=km-v5">
 </head>
 <body class="ka">
 <div class="ka-gate" id="kaLoad"><div class="ka-gcard"><img src="icons/icon-192.png" alt=""><div class="ka-spin" aria-label="Chargement"></div></div></div>
@@ -61,23 +61,38 @@
   <main class="km ka-main" id="kmView">
     <div class="ka-wrap" id="kaWarn"></div>
 
-    <section data-tab="home"><div class="ka-wrap ka-home">
-      <div class="ka-col">
-        <section class="kh-hero" aria-label="Ta part ce mois">
-          <div class="kh-top"><div><span class="kh-l">Ta part ce mois</span><strong class="kn" id="hPart">—</strong></div><span class="kh-chip" id="hIx">Indice —</span></div>
-          <p class="kh-sub" id="hSub"></p>
-          <div class="kh-3"><div><span>Km pro</span><b class="kn" id="hKm">0</b></div><div><span>NDF (DH)</span><b class="kn" id="hNdf">0</b></div><div><span>Consommé (DH)</span><b class="kn" id="hCons">0</b></div></div>
-        </section>
-        <div class="ka-h2"><h2>Ce mois-ci</h2><a href="#hist" data-go="hist">Tout voir</a></div>
+    <section data-tab="home"><div class="ka-wrap ka-home2">
+      <div class="kh-big2">
+        <a class="kh-soc" href="#card" data-go="card" id="hSocC">
+          <span class="kh-l">Pour la société</span>
+          <strong class="kn" id="hSoc">—</strong>
+          <span class="kh-s" id="hSocN"></span>
+          <span class="kh-mini"><span>Réservoir <b class="kn" id="hSocR">—</b></span><span id="hSocBL">Ton bénéfice</span> <b class="kn" id="hSocB">—</b></span>
+        </a>
+        <a class="kh-car" href="#bilan" data-go="bilan" data-seg="car" id="hCar"></a>
+      </div>
+      <div class="kh-strip" aria-label="Ce mois-ci">
+        <div><span>Km pro</span><b class="kn" id="hKm">0</b></div>
+        <div><span>NDF (DH)</span><b class="kn" id="hNdf">0</b></div>
+        <div><span>Ta part (DH)</span><b class="kn" id="hPart">—</b></div>
+      </div>
+      <section class="kc kh-last">
+        <div class="ka-h2 ic"><h2>Derniers mouvements</h2><a href="#hist" data-go="hist">Historique</a></div>
+        <div id="hLast"></div>
+      </section>
+      <details class="kh-more" id="hMore">
+        <summary><span>Plus de détails du mois</span><small id="hMoreN"></small></summary>
+        <div class="ka-home">
+          <div class="ka-col">
+            <p class="kh-sub2" id="hSub"></p>
         <div class="kh-tiles">
           <div class="kt k-pl"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5s6 6.4 6 10.8a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5z"/></svg></span><span>Consommé</span></div><b class="kn" id="tCons">—</b><small id="tConsN"></small></div>
           <div class="kt k-pl"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 20V5.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V20"/><path d="M3 20h13"/><path d="M14.5 9.5h1.8a1.7 1.7 0 0 1 1.7 1.7v4.6a1.5 1.5 0 0 0 3 0V8.2l-2.8-2.8"/><path d="M7.5 8h4"/></svg></span><span>Pleins payés</span></div><b class="kn" id="tPl">—</b><small id="tPlN"></small></div>
           <div class="kt k-rech"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M12 12.5v4M10 14.5h4"/></svg></span><span>Rechargé</span></div><b class="kn" id="tRc">—</b><small id="tRcN"></small></div>
           <div class="kt k-out"><div class="kt-h"><span class="kt-i"><svg class="ka-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8.5 7H17v8.5"/></svg></span><span>Retiré</span></div><b class="kn" id="tOt">—</b><small id="tOtN"></small></div>
         </div>
-        <a class="kc kh-car" href="#bilan" data-go="bilan" data-seg="car" id="hCar"></a>
-      </div>
-      <div class="ka-col">
+          </div>
+          <div class="ka-col">
         <section class="kc kh-res">
           <div class="kh-rt"><div><span class="kc-l">Reste dans le réservoir</span><strong class="kn" id="rRes">—</strong></div><div class="kh-rr"><b class="kn" id="rLit">—</b><small id="rAut"></small></div></div>
           <div class="kh-bar" role="img" id="rBar" aria-label="Part de la société et ton bénéfice"><i class="s" id="rBs"></i><i class="b" id="rBb"></i></div>
@@ -91,11 +106,9 @@
           <div class="kch" id="hChart"></div>
           <div class="kch-f"><span>Chiffre sous le mois = ta part (DH)</span><a href="#bilan" data-go="bilan" data-seg="months">Bilan</a></div>
         </section>
-        <section class="kc kh-last">
-          <div class="ka-h2 ic"><h2>Derniers mouvements</h2><a href="#hist" data-go="hist">Historique</a></div>
-          <div id="hLast"></div>
-        </section>
-      </div>
+          </div>
+        </div>
+      </details>
     </div></section>
 
     <section data-tab="hist" hidden><div class="ka-wrap">
@@ -353,6 +366,6 @@
 <script src="../vendor/firebase/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="app.js?v=km-v4"></script>
+<script src="app.js?v=km-v5"></script>
 </body>
 </html>

@@ -468,9 +468,15 @@ function kaRange(p){const cur=KM.cur,today=kmToday().slice(0,7),a=[];
 /* ---------- Accueil ---------- */
 function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(),conso=+S.conso||0;
   const set=(id,h)=>{const e=$(id);if(e)e.innerHTML=h};
-  set("#hPart",kaDHh(M.part,kaSgn(M.part)));$("#hPart").classList.toggle("neg",M.part<-0.004);
-  set("#hIx","Indice "+esc(kmF2(S.indice)));set("#hSub","NDF "+esc(kaN(M.ndf))+" − gasoil consommé "+esc(kaN(M.cons))+" · "+esc(kmMonth(cur)));
-  set("#hKm",esc(kaN0(M.km)));set("#hNdf",esc(kaN(M.ndf)));set("#hCons",esc(kaN(M.cons)));
+  set("#hPart",(M.part<-0.004?"− ":"")+esc(kaN(Math.abs(M.part))));$("#hPart").classList.toggle("neg",M.part<-0.004);
+  set("#hSub","Ta part = NDF "+esc(kaN(M.ndf))+" − gasoil consommé "+esc(kaN(M.cons))+" · "+esc(kmMonth(cur)));set("#hMoreN",esc(kmMonth(cur)));
+  set("#hKm",esc(kaN0(M.km)));set("#hNdf",esc(kaN(M.ndf)));
+  /* en tête (Accueil simplifié, km-v5) : ce qui reste à rouler pour la société, et Ma voiture */
+  {const C0=kmCardSum(),ix=+S.indice||1;
+   set("#hSoc",kaDHh(Math.max(0,C0.soc)));
+   set("#hSocN",C0.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C0.soc/ix-1e-9)))+" à faire à l’indice "+esc(kmF2(ix)):"Tes kilomètres couvrent tout");
+   set("#hSocR",esc(kmSg(C0.res)));set("#hSocBL",C0.rest<-0.004?"Bénéfice pris d’avance":C0.soc<-0.004&&C0.rest>C0.res+0.004?"Ton bénéfice (dont "+esc(kmDH(Math.max(0,C0.res)))+" dans le réservoir)":"Ton bénéfice");set("#hSocB",esc(C0.rest>=-0.004?kmDH(Math.max(0,C0.rest)):kmDH(-C0.rest)));
+   $("#hSocC").classList.toggle("ok",!(C0.soc>0.004))}
   const pl=KM.pleins.filter(p=>(p.date||"").startsWith(cur)),plT=pl.reduce((s,p)=>s+(+p.dh||0),0),plL=pl.reduce((s,p)=>s+(+p.l||0),0);
   const mv=k=>KM.cart.filter(c=>kmKind(c)===k&&(c.date||"").startsWith(cur)),rc=mv("rech"),ot=mv("out"),sum=a=>a.reduce((s,c)=>s+(+c.dh||0),0);
   set("#tCons",kaDHh(M.cons));set("#tConsN",M.km?"≈ "+esc(kmF2(M.km*conso/100))+" L · "+esc(kmKm(M.km)):"aucun trajet");
@@ -478,7 +484,8 @@ function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(
   set("#tRc",kaDHh(sum(rc)));set("#tRcN",rc.length?rc.length+" recharge"+(rc.length>1?"s":"")+" carte":"aucune recharge");
   set("#tOt",kaDHh(sum(ot)));set("#tOtN",ot.length?ot.length+" retrait"+(ot.length>1?"s":"")+" de ma part":"aucun retrait");
   /* ma voiture */
-  const V=kaCarM(cur),hasF=+S.forf>0;
+  const V=kaCarM(cur),hasF=+S.forf>0,carE=!hasF&&!KA.frais.length;
+  $("#hCar").className="kh-car "+(carE?"empty":V.res<-0.004?"neg":"pos");
   set("#hCar",(!hasF&&!KA.frais.length)?'<span class="kc-l">'+KA_IC.frais+'Ma voiture</span><p class="hc-cta">Combien la société te paie-t-elle pour la voiture ? Indique-le, ajoute tes dépenses (assurance, vignette, vidange…) et tu sauras si tu gagnes.</p><span class="hc-go">Ouvrir Ma voiture</span>'
     :'<span class="kc-l">'+KA_IC.frais+'Ma voiture · '+esc(kmMonth(cur))+'</span><div class="hc-r"><span class="hc-v '+(V.res<-0.004?"neg":"pos")+'"><small>'+(V.res<-0.004?"Tu perds":"Tu gagnes")+'</small><strong class="kn">'+kaDHh(V.res,kaSgn(V.res))+'</strong></span><span class="hc-go">Détails</span></div>'
       +'<div class="hc-l"><span>Forfait<b class="kn">+ '+esc(kaN(V.forf))+'</b></span><span>Ta part gasoil<b class="kn">'+(V.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(V.part)))+'</b></span><span>Dépenses'+(V.us>0?" + usure":"")+'<b class="kn">− '+esc(kaN(V.frais+V.us))+"</b></span></div>");

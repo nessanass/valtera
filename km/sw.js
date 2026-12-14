@@ -1,5 +1,5 @@
 // Kilométrage : garde l'application en cache pour l'ouvrir sans réseau (les données passent par le cache de Firebase, pas par ici).
-const V = "km-v4";
+const V = "km-v5";
 const SHELL = ["./", "index.html", "app.js", "style.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
   "../config.js", "../vendor/firebase/firebase-app-compat.js", "../vendor/firebase/firebase-auth-compat.js", "../vendor/firebase/firebase-firestore-compat.js",
   "../vendor/fonts/inter-latin-400-normal.woff2", "../vendor/fonts/inter-latin-500-normal.woff2", "../vendor/fonts/inter-latin-600-normal.woff2", "../vendor/fonts/inter-latin-700-normal.woff2"];
