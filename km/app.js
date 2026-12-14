@@ -487,7 +487,7 @@ function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(
   set("#tOt",kaDHh(sum(ot)));set("#tOtN",ot.length?ot.length+" retrait"+(ot.length>1?"s":"")+" de ma part":"aucun retrait");
   /* ma voiture */
   const V=kaCarM(cur),hasF=+S.forf>0,carE=!hasF&&!KA.frais.length;
-  $("#hCar").className="kh-car "+(carE?"empty":V.res<-0.004?"neg":"pos");
+  $("#hCar").className="kh-car "+(carE?"nodata":V.res<-0.004?"neg":"pos"); /* pas « empty » : classe de Valtera (grid-column:1/-1) */
   set("#hCar",(!hasF&&!KA.frais.length)?'<span class="kc-l">'+KA_IC.frais+'Ma voiture</span><p class="hc-cta">Combien la société te paie-t-elle pour la voiture ? Indique-le, ajoute tes dépenses (assurance, vignette, vidange…) et tu sauras si tu gagnes.</p><span class="hc-go">Ouvrir Ma voiture</span>'
     :'<span class="kc-l">'+KA_IC.frais+'Ma voiture · '+esc(kmMonth(cur))+'</span><div class="hc-r"><span class="hc-v '+(V.res<-0.004?"neg":"pos")+'"><small>'+(V.res<-0.004?"Tu perds":"Tu gagnes")+'</small><strong class="kn">'+kaDHh(V.res,kaSgn(V.res))+'</strong></span><span class="hc-go">Détails</span></div>'
       +'<div class="hc-l"><span>Forfait<b class="kn">+ '+esc(kaN(V.forf))+'</b></span><span>Ta part gasoil<b class="kn">'+(V.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(V.part)))+'</b></span><span>Dépenses'+(V.us>0?" + usure":"")+'<b class="kn">− '+esc(kaN(V.frais+V.us))+"</b></span></div>");
