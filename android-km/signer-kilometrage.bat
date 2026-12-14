@@ -28,5 +28,5 @@ if errorlevel 1 (
 java -jar apksigner.jar verify --print-certs Kilometrage.apk | findstr /C:"SHA-256"
 echo.
 echo C'est pret : Kilometrage.apk ^(a envoyer sur le telephone et a installer^).
-echo L'empreinte SHA-256 ci-dessus doit etre : 13:57:E3:2E ... 12:BA ^(la meme que Valtera^).
+echo La ligne SHA-256 ci-dessus doit commencer par 1357e32e1d39 et finir par 2ea912ba ^(la meme cle que Valtera^).
 pause
