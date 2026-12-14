@@ -26,7 +26,6 @@ jobs:
           "$BT/zipalign" -p -f 4 android-km/app/build/outputs/apk/release/app-release-unsigned.apk out/kilometrage-unsigned-aligned.apk
           cp android-km/app/build/outputs/bundle/release/app-release.aab out/kilometrage-unsigned.aab
           cp "$BT/lib/apksigner.jar" out/apksigner.jar
-          cp android-km/signer-kilometrage.bat out/signer-kilometrage.bat
           ls -la out
       - name: Publier sur la branche android-km-build
         run: |

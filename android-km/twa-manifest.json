@@ -17,8 +17,8 @@
   "maskableIconUrl": "https://nessanass.github.io/valtera/km/icons/maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
-    "path": "./android.keystore",
-    "alias": "valtera"
+    "path": "./key.pk8 (chez Anass, jamais dans un dépôt)",
+    "alias": ""
   },
   "appVersionName": "1.0.0",
   "appVersionCode": 1,
@@ -39,7 +39,7 @@
   "fingerprints": [
     {
       "name": "kilometrage",
-      "value": "13:57:E3:2E:1D:39:EA:99:8E:B4:39:41:D7:3C:D2:13:AA:4B:B6:FA:06:C4:9E:6E:7C:4E:20:7B:2E:A9:12:BA"
+      "value": "1C:BB:2B:49:A8:77:E5:B1:06:7A:44:D3:8C:24:78:A9:AA:FA:27:FB:A3:DC:EF:3E:FF:EE:D0:6E:46:31:F8:24"
     }
   ],
   "additionalTrustedOrigins": [],
