@@ -2489,7 +2489,8 @@ function ckVerts(skip){const r=[];ckItems().forEach(it=>{if(it.pts)it.pts.forEac
    - un bout proche ne casse plus la droite : collé s'il est dans la direction guide (± 3°), sinon la fin s'aligne sur lui ;
      la droite guidée s'arrête sur une ligne existante qu'elle croise près du doigt.
    Retour : {p, snap, g:{a,k} (direction guide), al (bout sur lequel on s'aligne), on (collé sur un trait)} */
-const ckSnapR=()=>(CK.tool==="text"||CK.tool==="stair"?14:CK_COARSE?26:16)/CK.s;
+/* vt-v49 (Anass, 16/12/2026 : « je veux le point que j’ai mis, pas celui d’à côté ») : 18 px au doigt (26 en vt-v48) */
+const ckSnapR=()=>(CK.tool==="text"||CK.tool==="stair"?14:CK_COARSE?18:16)/CK.s;
 const ckAngD=(a,b)=>{let d=Math.abs(a-b)%(2*Math.PI);return d>Math.PI?2*Math.PI-d:d};
 function ckSegsAll(skip){const r=[];ckItems().forEach(it=>{if((it.t!=="wall"&&it.t!=="line")||!it.pts||it.pts.length<2)return;const n=it.pts.length;
   ckSegs(it).forEach(([a,b],i)=>{if(skip&&skip.id===it.id&&(i===skip.v||(i+1)%n===skip.v))return;r.push([a,b])})});return r}
@@ -2511,12 +2512,14 @@ function ckSnap(w,from,skip){let p=w.slice();const R=ckSnapR(),D=Math.PI/180,onT
   if(CK.snap&&Math.hypot(p[0]-from[0],p[1]-from[1])<14/CK.s&&vs.some(v=>Math.hypot(v[0]-from[0],v[1]-from[1])<1e-6))return {p:from.slice(),snap:true};
   const dx=p[0]-from[0],dy=p[1]-from[1];let L=Math.hypot(dx,dy),a=Math.atan2(dy,dx),g=null;
   {let best=null,bd=1e9;ckGuideCands(from,skip).forEach(c=>{const d=ckAngD(c.a,a);if(d<bd){bd=d;best=c}});if(best&&(CK.ortho||bd<=(CK_COARSE?7:5)*D))g=best}
-  const v=near(p,R,from);
-  if(v){const av=Math.atan2(v[1]-from[1],v[0]-from[0]);
+  /* bouts voisins, du plus proche au plus loin : collé seulement s'il est dans la direction guide (± 3°) ;
+     alignement seulement si le doigt est vraiment à sa hauteur (≤ 10 px au doigt, 7 px à la souris, le long de la droite) : sinon le point reste celui du doigt */
+  const cand=CK.snap?vs.filter(v=>!(Math.abs(v[0]-from[0])<1e-6&&Math.abs(v[1]-from[1])<1e-6)).map(v=>[v,Math.hypot(v[0]-p[0],v[1]-p[1])]).filter(x=>x[1]<R).sort((a,b)=>a[1]-b[1]).map(x=>x[0]):[];
+  for(const v of cand){const av=Math.atan2(v[1]-from[1],v[0]-from[0]);
     if(!g)return {p:v.slice(),snap:true};
     if(ckAngD(av,g.a)<=3*D)return {p:v.slice(),snap:true,g};
-    const u=[Math.cos(g.a),Math.sin(g.a)],t=(v[0]-from[0])*u[0]+(v[1]-from[1])*u[1];
-    if(t>.02)return {p:[from[0]+u[0]*t,from[1]+u[1]*t].map(ckR),snap:true,g,al:v.slice()}}
+    const u=[Math.cos(g.a),Math.sin(g.a)],t=(v[0]-from[0])*u[0]+(v[1]-from[1])*u[1],tf=dx*u[0]+dy*u[1];
+    if(t>.02&&Math.abs(tf-t)*CK.s<=(CK_COARSE?10:7))return {p:[from[0]+u[0]*t,from[1]+u[1]*t].map(ckR),snap:true,g,al:v.slice()}}
   if(g){const u=[Math.cos(g.a),Math.sin(g.a)];
     if(CK.snap&&onT){const x=ckRayHit(from,u,p,R,skip);if(x)return {p:x.map(ckR),snap:true,on:true,g}}
     if(CK.snap)L=Math.round(L/.05)*.05;return {p:[from[0]+u[0]*L,from[1]+u[1]*L].map(ckR),snap:false,g}}
