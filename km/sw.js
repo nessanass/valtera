@@ -1,6 +1,6 @@
 // Kilométrage : garde l'application sur le téléphone pour l'ouvrir sans réseau (les données passent par le cache de Firebase, pas par ici).
 // Réseau d'abord (version à jour), mais jamais plus de 3 s s'il y a une copie : sur le terrain, un réseau faible ne bloque pas l'ouverture.
-const V = "km-v9";
+const V = "km-v10";
 const SHELL = ["./", "index.html", "app.js", "style.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
   "../config.js", "../vendor/firebase/firebase-app-compat.js", "../vendor/firebase/firebase-auth-compat.js", "../vendor/firebase/firebase-firestore-compat.js",
   "../vendor/fonts/inter-latin-400-normal.woff2", "../vendor/fonts/inter-latin-500-normal.woff2", "../vendor/fonts/inter-latin-600-normal.woff2", "../vendor/fonts/inter-latin-700-normal.woff2",

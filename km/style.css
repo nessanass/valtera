@@ -1068,6 +1068,7 @@ body.ks-on{overflow:hidden}
 .kh-soc strong{font:700 40px/1.1 var(--f-body);letter-spacing:-.025em}
 .kh-soc .kh-s{font-size:14px;color:#cbd5e1}
 .kh-soc.ok .kh-s{color:#86efac;font-weight:600}
+.kh-soc.neg strong{color:#fca5a5}
 .kh-mini{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-top:auto;padding-top:12px;border-top:1px solid #243048;font-size:13px;color:#a8b3c7}
 .kh-mini b{color:#fff;font-weight:600}.kh-mini>span:first-child{margin-right:10px}
 .kh-soc:hover,.kh-big2 .kh-car:hover{transform:translateY(-1px)}

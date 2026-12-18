@@ -169,6 +169,7 @@ function kmRenderCard(){
     +(Math.abs(C.perso)>0.004?'<div class="kl"><span>'+(C.perso>0?"Usage perso (réservoir corrigé)":"Correction du réservoir (en plus)")+'</span><b class="'+(C.perso>0?"r":"g")+'">'+esc(kmDH(Math.abs(C.perso),C.perso>0?"− ":"+ "))+'</b></div>':"")
     +'<div class="kl big"><span>Reste dans le réservoir</span><b class="'+(C.res<-0.004?"r":"")+'">'+esc(kmSg(C.res))+'</b></div>'
     +(C.soc>0.004?'<div class="kl sub"><span>dont pour la société · ≈ '+kmKm(Math.ceil(C.soc/(+KM.S.indice||1)-1e-9))+' à faire à l’indice '+esc(kmF2(+KM.S.indice||0))+'</span><b>'+esc(kmDH(C.soc))+'</b></div>'
+      :C.soc<-0.004?'<div class="kl sub"><span>pour la société · tes km dépassent de ≈ '+kmKm(Math.floor(-C.soc/(+KM.S.indice||1)+1e-9))+' : c’est pour toi</span><b class="r">'+esc(kmDH(-C.soc,"− "))+'</b></div>'
       :'<div class="kl sub"><span>dont pour la société · déjà couvert par les km</span><b>0,00 DH</b></div>')
     +(C.rest>=-0.004?'<div class="kl sub"><span>'+(C.soc<-0.004?"ton bénéfice (dont "+esc(kmDH(Math.max(0,C.res)))+" dans le réservoir)":"dont ton bénéfice")+'</span><b class="g">'+esc(kmDH(Math.max(0,C.rest)))+'</b></div>'
       :'<div class="kl sub"><span>bénéfice déjà retiré d’avance</span><b class="r">'+esc(kmDH(-C.rest,"− "))+'</b></div>')
@@ -489,10 +490,11 @@ function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(
   set("#hKm",esc(kaN0(M.km)));set("#hNdf",esc(kaN(M.ndf)));
   /* en tête (Accueil simplifié, km-v5) : ce qui reste à rouler pour la société, et Ma voiture */
   {const C0=kmCardSum(),ix=+S.indice||1;
-   set("#hSoc",kaDHh(Math.max(0,C0.soc)));
-   set("#hSocN",C0.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C0.soc/ix-1e-9)))+" à faire à l’indice "+esc(kmF2(ix)):"Tes kilomètres couvrent tout");
+   /* km-v10 (demande d’Anass du 18/12/2026) : part société négative affichée (− X DH) au lieu de 0 : ses km dépassent ce que la société a mis, il voit ce qu’il reçoit */
+   set("#hSoc",kaDHh(C0.soc,C0.soc<-0.004?"− ":""));
+   set("#hSocN",C0.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C0.soc/ix-1e-9)))+" à faire à l’indice "+esc(kmF2(ix)):C0.soc<-0.004?"Tes km dépassent de "+esc(kmDH(-C0.soc))+" (≈ "+esc(kmKm(Math.floor(-C0.soc/ix+1e-9)))+" en plus) : c’est pour toi":"Tes kilomètres couvrent tout");
    set("#hSocR",esc(kmSg(C0.res)));set("#hSocBL",C0.rest<-0.004?"Bénéfice pris d’avance":C0.soc<-0.004&&C0.rest>C0.res+0.004?"Ton bénéfice (dont "+esc(kmDH(Math.max(0,C0.res)))+" dans le réservoir)":"Ton bénéfice");set("#hSocB",esc(C0.rest>=-0.004?kmDH(Math.max(0,C0.rest)):kmDH(-C0.rest)));
-   $("#hSocC").classList.toggle("ok",!(C0.soc>0.004))}
+   $("#hSocC").classList.toggle("ok",!(C0.soc>0.004));$("#hSocC").classList.toggle("neg",C0.soc<-0.004)}
   const pl=KM.pleins.filter(p=>(p.date||"").startsWith(cur)),plT=pl.reduce((s,p)=>s+(+p.dh||0),0),plL=pl.reduce((s,p)=>s+(+p.l||0),0);
   const mv=k=>KM.cart.filter(c=>kmKind(c)===k&&(c.date||"").startsWith(cur)),rc=mv("rech"),ot=mv("out"),sum=a=>a.reduce((s,c)=>s+(+c.dh||0),0);
   set("#tCons",kaDHh(M.cons));set("#tConsN",M.km?"≈ "+esc(kmF2(M.km*conso/100))+" L · "+esc(kmKm(M.km)):"aucun trajet");
@@ -510,7 +512,7 @@ function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(
   set("#rRes",kaDHh(C.res,kaSgn(C.res)));$("#rRes").classList.toggle("neg",C.res<-0.004);
   set("#rLit",C.res>=0?"≈ "+esc(kmF2(lit))+" L":"—");set("#rAut",C.res>=0?"≈ "+esc(kmKm(aut))+" d’autonomie":"à corriger");
   $("#rBs").style.width=(C.res>0&&tot>0?soc/tot*100:0).toFixed(1)+"%";$("#rBb").style.width=(C.res>0&&tot>0?ben/tot*100:0).toFixed(1)+"%";
-  set("#rSoc",kaDHh(soc));set("#rSocN",C.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C.soc/(+S.indice||1)-1e-9)))+" à faire pour la couvrir":"déjà couverte par tes kilomètres");
+  set("#rSoc",kaDHh(C.soc,C.soc<-0.004?"− ":""));$("#rSoc").classList.toggle("neg",C.soc<-0.004);set("#rSocN",C.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C.soc/(+S.indice||1)-1e-9)))+" à faire pour la couvrir":C.soc<-0.004?"tes km la dépassent de "+esc(kmDH(-C.soc))+" : c’est pour toi":"déjà couverte par tes kilomètres");
   set("#rBenL",C.rest>=-0.004?(C.soc<-0.004?"ton bénéfice (dont "+esc(kmDH(Math.max(0,C.res)))+" dans le réservoir)":"dont ton bénéfice"):"bénéfice retiré d’avance");set("#rBen",C.rest>=-0.004?kaDHh(ben):kaDHh(C.rest,"− "));
   /* mois par mois (6 derniers mois jusqu'au mois affiché) */
   const ms=[];for(let i=5;i>=0;i--)ms.push(kmShift(cur,-i));const D=ms.map(m=>({m,...kaMonth(m)})),mx=Math.max(1,...D.map(d=>Math.max(d.ndf,d.cons))),today=kmToday().slice(0,7);
