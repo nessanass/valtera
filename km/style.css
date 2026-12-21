@@ -1338,3 +1338,21 @@ body.ka .btn.pri{background:var(--brand);border-color:var(--brand)}
 .ka-net.sync{background:#eef4ff;color:#1d4ed8;border-top-color:#d3e0ff}
 .ka-net.sync::before{animation:kaPulse 1s ease-in-out infinite}
 @keyframes kaPulse{50%{opacity:.25}}
+/* km-v11 : « À toi » / « Pour la société » (règle d’Anass du 21/12/2026) */
+@media (min-width:760px){.kh-big2.one{grid-template-columns:minmax(0,1fr)}}
+.kh-soc:hover{transform:none}
+.kh-soc.ok strong{color:#86efac}
+.kh-take{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:11px 18px;border-radius:999px;border:0;background:#22c55e;color:#052e16;font:700 15px/1.2 var(--f-body);cursor:pointer}
+.kh-take[hidden]{display:none}
+.kh-take svg{width:18px;height:18px}
+.kh-calc{margin-left:auto;color:#93c5fd;text-decoration:none;font-weight:600}
+.cp-det .cp-ln{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.cp-ln span{font-size:15px;font-weight:600}.cp-ln small{display:block;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
+.cp-ln b{font-size:16px;font-weight:700;white-space:nowrap}
+.cp-tot{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:14px;padding:14px 16px;border-radius:16px;background:#ecfdf3;color:#166534}
+.cp-tot.soc{background:#f1f5f9;color:var(--ink)}
+.cp-tot span{font-size:16px;font-weight:700}.cp-tot small{display:block;font-size:13px;font-weight:500;opacity:.85;margin-top:3px}
+.cp-tot b{font-size:22px;font-weight:800;white-space:nowrap}
+.cp-take{width:100%;margin-top:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.cp-take svg{width:18px;height:18px}
+.cp-det .ka-p.sm{margin-top:12px}

@@ -189,7 +189,8 @@ function kmRenderCard(){
   $("#kmResL").innerHTML=pr.length?'<span class="meta">Corrections enregistrées</span>'+pr.map(c=>'<div class="km-mr" data-kid="'+esc(c.id)+'"><span class="dt">'+esc(kmD(c.date))+'</span><span class="mut">réel '+esc(kmDH(c.real))+'</span><b class="'+(c.dh>0?"r":"g")+'">'+esc(kmDH(Math.abs(c.dh),c.dh>0?"− ":"+ "))+'</b><div class="km-ra"><button type="button" class="btn sm kdel">Supprimer</button></div></div>').join(""):"";
   if(cs.length&&C.bal<-0.004)h='<p class="km-adv">Le solde de la carte est négatif : une recharge manque peut-être, ou un plein payé en espèces est marqué « carte ».</p>'+h;
   $("#kmCyc").innerHTML=h;
-  KM.rest=Math.max(0,C.rest);$("#kmWHint").textContent=KM.rest>0?"« J’ai retiré ma part » sans montant enregistre le reste à retirer ("+kmDH(KM.rest)+").":""}
+  /* km-v11 (règle d’Anass du 21/12/2026) : ce qui est à lui = NDF − pleins carte − retraits − départ (= −soc), limité au solde de la carte */
+  KM.rest=Math.max(0,Math.min(-C.soc,C.cs.length?C.bal:0));$("#kmWHint").textContent=KM.rest>0.004?"« J’ai retiré ma part » sans montant enregistre ce qui est à toi ("+kmDH(KM.rest)+").":""}
 
 /* ---------- mouvements : recharges, compléments, pleins, retraits — chacun dans sa case ---------- */
 const KM_MV={rech:{f:"#kmRF",l:"#kmLR",t:"#kmTR",a:"#kmAR",sg:"+ ",none:"Aucune recharge",n:"recharge"},
@@ -342,10 +343,10 @@ async function kmImport(file){const m=$("#kmSMsg");m.textContent="Lecture du fic
     const ed=KM.mv&&KM.mv.k===k&&KM.mv.id?KM.cart.find(c=>c.id===KM.mv.id):null;
     if(k==="out"&&!ed&&!(dh>0))dh=kmR2(KM.rest);
     if(!date||!(dh>0)){m.textContent=k==="out"?"Rien à retirer pour l’instant : indique le montant retiré.":"Indique la date et le montant.";return}
-    const ra=k==="out"&&!ed?kmR2(kmCardSum().rest-dh):0;
+    const ra=k==="out"&&!ed?kmR2(-kmCardSum().soc-dh):0,ix=+KM.S.indice||1.4;/* km-v11 : ce qui reste à toi après ce retrait */
     const o=ed?{...ed,date,dh}:k==="out"?{date,dh,kind:"out",ts:Date.now()}:{date,dh,indice:+KM.S.indice||null,ts:Date.now()};delete o.id;
     try{await kmPut("km_carte",ed?ed.id:null,o);kmFormEdit(k,null);KM.cur=date.slice(0,7);
-      m.textContent=ed?"Modifié : "+kmD(date)+" · "+kmDH(dh)+".":k==="out"?"Retrait enregistré : "+kmDH(dh)+(ra<-0.004?" · avance à couvrir "+kmDH(-ra)+(kmAdvKm(-ra)?" ≈ "+kmKm(kmAdvKm(-ra))+" à faire.":"."):"."):"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+".";renderKm()}
+      m.textContent=ed?"Modifié : "+kmD(date)+" · "+kmDH(dh)+".":k==="out"?"Retrait enregistré : "+kmDH(dh)+(ra<-0.004?" · c’est "+kmDH(-ra)+" de plus que tes km : ≈ "+kmKm(Math.ceil(-ra/ix-1e-9))+" à faire.":ra>0.004?" · il te reste "+kmDH(ra)+".":" · tout ce qui était à toi est retiré."):"Recharge ajoutée : "+kmDH(dh)+" = "+kmKm(dh/(+KM.S.indice||1))+" à l’indice "+kmF2(KM.S.indice)+".";renderKm()}
     catch(err){m.textContent=errMsg(err)}};
   for(const k of["rech","out"])$(KM_MV[k].f).onsubmit=e=>mvSave(k,e);
   document.querySelectorAll(".km-mf [data-cancel]").forEach(b=>b.onclick=()=>{const k=Object.keys(KM_MV).find(x=>KM_MV[x].f==="#"+b.closest("form").id);kmFormEdit(k,null);b.closest(".km-box").querySelector(".note").textContent=""});
@@ -464,8 +465,10 @@ async function kaRowAct(e){const r=e.target.closest(".kr[data-id]");if(!r)return
   try{if(k==="frais")await kfRemove(id);else await kmDel(k==="trip"?"km_trajets":k==="pl"?"km_pleins":"km_carte",id);toast("Supprimé.")}catch(err){toast(errMsg(err,"Échec de la suppression."))}}
 
 /* ---------- calculs par mois ---------- */
-function kaMonth(ym){const tr=KM.trips.filter(t=>t.month===ym),km=tr.reduce((s,t)=>s+(+t.km||0),0),ndf=kmR2(tr.reduce((s,t)=>s+kmAmt(t),0)),cons=kmConsT(tr);
-  return{tr,km,ndf,cons,part:kmR2(ndf-cons)}}
+/* km-v11 : plus de consommation estimée. Gasoil du mois = NDF − pleins achetés ce mois (carte et espèces) : ça varie avec les pleins, juste sur plusieurs mois. */
+function kaMonth(ym){const tr=KM.trips.filter(t=>t.month===ym),km=tr.reduce((s,t)=>s+(+t.km||0),0),ndf=kmR2(tr.reduce((s,t)=>s+kmAmt(t),0)),
+    pl=kmR2(KM.pleins.filter(p=>(p.month||(p.date||"").slice(0,7))===ym).reduce((s,p)=>s+(+p.dh||0),0));
+  return{tr,km,ndf,pl,cons:pl,part:kmR2(ndf-pl)}}
 function kaFraisM(ym){let s=0;const cats={};for(const f of KA.frais){const m0=(f.date||"").slice(0,7),sp=Math.max(1,+f.sp||1);if(!m0)continue;
     let hit=false;if(sp===1)hit=m0===ym;else for(let i=0;i<sp;i++)if(kmShift(m0,i)===ym){hit=true;break}
     if(hit){const v=(+f.dh||0)/sp;s+=v;cats[f.cat]=(cats[f.cat]||0)+v}}
@@ -483,40 +486,37 @@ function kaRange(p){const cur=KM.cur,today=kmToday().slice(0,7),a=[];
   for(let m=kaFirstM();m<=today;m=kmShift(m,1))a.push(m);return a.length?a:[today]}
 
 /* ---------- Accueil ---------- */
-function kaHome(){const cur=KM.cur,S=KM.S,M=kaMonth(cur),C=kmCardSum(),g=kmGain(),conso=+S.conso||0;
+/* km-v11 (règle d’Anass du 21/12/2026) : un plein de X DH se justifie par X ÷ indice km pro. Une fois ces km faits, le gasoil qui reste est à lui :
+   l’application ne le compte plus (ni réservoir, ni consommation, ni week-end). Chaque km pro en plus × indice est à lui, à retirer de la carte.
+   G = NDF − pleins payés avec la carte − retraits déjà faits − gasoil au départ (= −soc). G > 0 : « À toi » ; G < 0 : « Pour la société » (km à faire).
+   Les pleins payés en espèces ne comptent pas (c’est son argent). */
+function kaG(){const C=kmCardSum(),G=kmR2(-C.soc),ix=+KM.S.indice||1.4,bal=C.cs.length?kmR2(C.bal):0;
+  return{C,G,ix,bal,take:kmR2(Math.max(0,Math.min(G,bal))),km:G<-0.004?Math.ceil(-G/ix-1e-9):0}}
+const kaGL=X=>X.G>0.004?"À toi":X.G<-0.004?"Pour la société":"Tout est réglé";
+function kaGN(X){return X.G>0.004?"Tes km dépassent tes pleins et tes retraits : tu peux retirer ce montant de la carte."
+    +(X.G>X.bal+0.004?" Il ne reste que "+esc(kmDH(Math.max(0,X.bal)))+" sur la carte : retire-les maintenant, le reste après la prochaine recharge.":"")
+  :X.G<-0.004?"≈ "+esc(kmKm(X.km))+" à faire à l’indice "+esc(kmF2(X.ix))+" pour justifier tes pleins et tes retraits."
+  :"Tes kilomètres justifient exactement tes pleins et tes retraits."}
+/* « Retirer ce montant » : la feuille Retrait s’ouvre avec le montant déjà rempli */
+function kaTake(){const X=kaG();kaSheet("out");if(X.take>0.004){$("#kmODh").value=X.take.toFixed(2);$("#kmODate").value=kmToday()}}
+function kaHome(){const cur=KM.cur,M=kaMonth(cur);
   const set=(id,h)=>{const e=$(id);if(e)e.innerHTML=h};
-  set("#hPart",(M.part<-0.004?"− ":"")+esc(kaN(Math.abs(M.part))));$("#hPart").classList.toggle("neg",M.part<-0.004);
-  set("#hSub","Ta part = NDF "+esc(kaN(M.ndf))+" − gasoil consommé "+esc(kaN(M.cons))+" · "+esc(kmMonth(cur)));set("#hMoreN",esc(kmMonth(cur)));
+  set("#hPart",esc(kaN(M.pl)));
+  set("#hSub","NDF = km pro × indice · "+esc(kmMonth(cur)));set("#hMoreN",esc(kmMonth(cur)));
   set("#hKm",esc(kaN0(M.km)));set("#hNdf",esc(kaN(M.ndf)));
-  /* en tête (Accueil simplifié, km-v5) : ce qui reste à rouler pour la société, et Ma voiture */
-  {const C0=kmCardSum(),ix=+S.indice||1;
-   /* km-v10 (demande d’Anass du 18/12/2026) : part société négative affichée (− X DH) au lieu de 0 : ses km dépassent ce que la société a mis, il voit ce qu’il reçoit */
-   set("#hSoc",kaDHh(C0.soc,C0.soc<-0.004?"− ":""));
-   set("#hSocN",C0.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C0.soc/ix-1e-9)))+" à faire à l’indice "+esc(kmF2(ix)):C0.soc<-0.004?"Tes km dépassent de "+esc(kmDH(-C0.soc))+" (≈ "+esc(kmKm(Math.floor(-C0.soc/ix+1e-9)))+" en plus) : c’est pour toi":"Tes kilomètres couvrent tout");
-   set("#hSocR",esc(kmSg(C0.res)));set("#hSocBL",C0.rest<-0.004?"Bénéfice pris d’avance":C0.soc<-0.004&&C0.rest>C0.res+0.004?"Ton bénéfice (dont "+esc(kmDH(Math.max(0,C0.res)))+" dans le réservoir)":"Ton bénéfice");set("#hSocB",esc(C0.rest>=-0.004?kmDH(Math.max(0,C0.rest)):kmDH(-C0.rest)));
-   $("#hSocC").classList.toggle("ok",!(C0.soc>0.004));$("#hSocC").classList.toggle("neg",C0.soc<-0.004)}
-  const pl=KM.pleins.filter(p=>(p.date||"").startsWith(cur)),plT=pl.reduce((s,p)=>s+(+p.dh||0),0),plL=pl.reduce((s,p)=>s+(+p.l||0),0);
+  {const X=kaG(),c=$("#hSocC");
+   set("#hSocL",kaGL(X));set("#hSoc",kaDHh(Math.abs(X.G)));set("#hSocN",kaGN(X));
+   set("#hSocBal",X.C.cs.length?esc(kmSg(X.C.bal)):"—");
+   c.classList.toggle("ok",X.G>=-0.004);c.classList.toggle("neg",false);
+   const tb=$("#hTake");tb.hidden=!(X.take>0.004);if(X.take>0.004)tb.innerHTML=KA_IC.out+"Retirer "+esc(kmDH(X.take))}
+  const pl=KM.pleins.filter(p=>(p.date||"").startsWith(cur)),plL=pl.reduce((s,p)=>s+(+p.l||0),0);
   const mv=k=>KM.cart.filter(c=>kmKind(c)===k&&(c.date||"").startsWith(cur)),rc=mv("rech"),ot=mv("out"),sum=a=>a.reduce((s,c)=>s+(+c.dh||0),0);
-  set("#tCons",kaDHh(M.cons));set("#tConsN",M.km?"≈ "+esc(kmF2(M.km*conso/100))+" L · "+esc(kmKm(M.km)):"aucun trajet");
-  set("#tPl",kaDHh(plT));set("#tPlN",pl.length?pl.length+" plein"+(pl.length>1?"s":"")+(plL?" · "+esc(kmF2(plL))+" L":""):"aucun plein");
+  set("#tPl",kaDHh(M.pl));set("#tPlN",pl.length?pl.length+" plein"+(pl.length>1?"s":"")+(plL?" · "+esc(kmF2(plL))+" L":""):"aucun plein");
   set("#tRc",kaDHh(sum(rc)));set("#tRcN",rc.length?rc.length+" recharge"+(rc.length>1?"s":"")+" carte":"aucune recharge");
   set("#tOt",kaDHh(sum(ot)));set("#tOtN",ot.length?ot.length+" retrait"+(ot.length>1?"s":"")+" de ma part":"aucun retrait");
-  /* ma voiture */
-  const V=kaCarM(cur),hasF=+S.forf>0,carE=!hasF&&!KA.frais.length;
-  $("#hCar").className="kh-car "+(carE?"nodata":V.res<-0.004?"neg":"pos"); /* pas « empty » : classe de Valtera (grid-column:1/-1) */
-  set("#hCar",(!hasF&&!KA.frais.length)?'<span class="kc-l">'+KA_IC.frais+'Ma voiture</span><p class="hc-cta">Combien la société te paie-t-elle pour la voiture ? Indique-le, ajoute tes dépenses (assurance, vignette, vidange…) et tu sauras si tu gagnes.</p><span class="hc-go">Ouvrir Ma voiture</span>'
-    :'<span class="kc-l">'+KA_IC.frais+'Ma voiture · '+esc(kmMonth(cur))+'</span><div class="hc-r"><span class="hc-v '+(V.res<-0.004?"neg":"pos")+'"><small>'+(V.res<-0.004?"Tu perds":"Tu gagnes")+'</small><strong class="kn">'+kaDHh(V.res,kaSgn(V.res))+'</strong></span><span class="hc-go">Détails</span></div>'
-      +'<div class="hc-l"><span>Forfait<b class="kn">+ '+esc(kaN(V.forf))+'</b></span><span>Ta part gasoil<b class="kn">'+(V.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(V.part)))+'</b></span><span>Dépenses'+(V.us>0?" + usure":"")+'<b class="kn">− '+esc(kaN(V.frais+V.us))+"</b></span></div>");
-  /* réservoir */
-  const lit=C.res/(kmPx()||1),aut=g.gas>0?Math.floor(Math.max(0,C.res)/g.gas):0,soc=Math.max(0,C.soc),ben=Math.max(0,C.rest),tot=soc+ben;
-  set("#rRes",kaDHh(C.res,kaSgn(C.res)));$("#rRes").classList.toggle("neg",C.res<-0.004);
-  set("#rLit",C.res>=0?"≈ "+esc(kmF2(lit))+" L":"—");set("#rAut",C.res>=0?"≈ "+esc(kmKm(aut))+" d’autonomie":"à corriger");
-  $("#rBs").style.width=(C.res>0&&tot>0?soc/tot*100:0).toFixed(1)+"%";$("#rBb").style.width=(C.res>0&&tot>0?ben/tot*100:0).toFixed(1)+"%";
-  set("#rSoc",kaDHh(C.soc,C.soc<-0.004?"− ":""));$("#rSoc").classList.toggle("neg",C.soc<-0.004);set("#rSocN",C.soc>0.004?"≈ "+esc(kmKm(Math.ceil(C.soc/(+S.indice||1)-1e-9)))+" à faire pour la couvrir":C.soc<-0.004?"tes km la dépassent de "+esc(kmDH(-C.soc))+" : c’est pour toi":"déjà couverte par tes kilomètres");
-  set("#rBenL",C.rest>=-0.004?(C.soc<-0.004?"ton bénéfice (dont "+esc(kmDH(Math.max(0,C.res)))+" dans le réservoir)":"dont ton bénéfice"):"bénéfice retiré d’avance");set("#rBen",C.rest>=-0.004?kaDHh(ben):kaDHh(C.rest,"− "));
-  /* mois par mois (6 derniers mois jusqu'au mois affiché) */
-  const ms=[];for(let i=5;i>=0;i--)ms.push(kmShift(cur,-i));const D=ms.map(m=>({m,...kaMonth(m)})),mx=Math.max(1,...D.map(d=>Math.max(d.ndf,d.cons))),today=kmToday().slice(0,7);
-  set("#hChart",D.map(d=>{const h=v=>Math.max(v>0?3:0,Math.round(v/mx*108));return '<div class="kch-c'+(d.m===today?" now":"")+'" title="'+esc(kmMonth(d.m))+" : NDF "+esc(kmDH(d.ndf))+", consommé "+esc(kmDH(d.cons))+'"><div class="kch-b"><i class="b" style="height:'+h(d.ndf)+'px"></i><i class="o" style="height:'+h(d.cons)+'px"></i></div><span class="kch-m">'+kaMs(d.m)+'</span><b class="kn'+(d.part<-0.004?" neg":"")+'">'+(d.km?(d.part<-0.004?"− ":"")+kaN0(Math.abs(d.part)):"—")+"</b></div>"}).join(""));
+  /* mois par mois (6 derniers mois jusqu'au mois affiché) : NDF et pleins (faits seulement) */
+  const ms=[];for(let i=5;i>=0;i--)ms.push(kmShift(cur,-i));const D=ms.map(m=>({m,...kaMonth(m)})),mx=Math.max(1,...D.map(d=>Math.max(d.ndf,d.pl))),today=kmToday().slice(0,7);
+  set("#hChart",D.map(d=>{const h=v=>Math.max(v>0?3:0,Math.round(v/mx*108));return '<div class="kch-c'+(d.m===today?" now":"")+'" title="'+esc(kmMonth(d.m))+" : NDF "+esc(kmDH(d.ndf))+", pleins "+esc(kmDH(d.pl))+'"><div class="kch-b"><i class="b" style="height:'+h(d.ndf)+'px"></i><i class="o" style="height:'+h(d.pl)+'px"></i></div><span class="kch-m">'+kaMs(d.m)+'</span><b class="kn'+(d.part<-0.004?" neg":"")+'">'+(d.km||d.pl?(d.part<-0.004?"− ":"")+kaN0(Math.abs(d.part)):"—")+"</b></div>"}).join(""));
   const last=kaItems().slice(0,5);set("#hLast",last.length?last.map(x=>kaRow(x,false)).join(""):'<p class="ka-empty">Aucun mouvement pour l’instant : touche + pour ajouter ton premier trajet.</p>')}
 
 /* ---------- Historique ---------- */
@@ -536,7 +536,15 @@ function kaCardP(){const C=kmCardSum(),ix=+KM.S.indice||1;
   const last=C.cs[C.cs.length-1];let t="Ajoute ta dernière recharge pour voir le solde et les kilomètres qu’elle couvre.";
   if(last){const li=+last.indice||ix,target=Math.round((+last.dh||0)/li),km=KM.trips.filter(x=>x.date>=last.date).reduce((s,x)=>s+(+x.km||0),0),left=target-km;
     t="Dernière recharge : "+kmD(last.date)+" · "+kmDH(last.dh)+" = "+kmKm(target)+" · "+(left>0?kmKm(left)+" encore à justifier":left<0?"dépassée de "+kmKm(-left):"atteinte")}
-  $("#cpLast").textContent=t}
+  $("#cpLast").textContent=t;
+  const X=kaG(),ln=(l,n,v)=>'<div class="cp-ln"><span>'+l+(n?"<small>"+n+"</small>":"")+'</span><b class="kn">'+v+"</b></div>";
+  $("#cpDet").innerHTML=ln("Tes km pro × indice (NDF)",esc(kmKm(C.km)),"+ "+esc(kaN(C.ndf)))
+    +ln("Pleins payés avec la carte",C.cardP.length+" plein"+(C.cardP.length>1?"s":""),"− "+esc(kaN(C.tp)))
+    +ln("Déjà retiré de la carte",C.outs.length?C.outs.length+" retrait"+(C.outs.length>1?"s":""):"aucun retrait","− "+esc(kaN(C.to)))
+    +(C.res0>0.004?ln("Gasoil au départ","dans le réservoir au début du suivi","− "+esc(kaN(C.res0))):"")
+    +'<div class="cp-tot '+(X.G<-0.004?"soc":"moi")+'"><span>'+kaGL(X)+"<small>"+kaGN(X)+'</small></span><b class="kn">'+esc(kmDH(Math.abs(X.G)))+"</b></div>"
+    +(X.take>0.004?'<button type="button" class="btn pri cp-take" id="cpTake">'+KA_IC.out+"Retirer "+esc(kmDH(X.take))+"</button>":"")
+    +'<p class="ka-p sm">Un plein de X DH se justifie par X ÷ '+esc(kmF2(X.ix))+' km pro. Le gasoil qui reste ensuite est à toi : l’application ne le compte pas. Les pleins payés en espèces ne comptent pas non plus (c’est ton argent).</p>'}
 
 /* ---------- Bilan : Ma voiture ---------- */
 function kaBilan(){const ms=kaRange(KA.per),S=KM.S,hasF=+S.forf>0;
@@ -549,10 +557,10 @@ function kaBilan(){const ms=kaRange(KA.per),S=KM.S,hasF=+S.forf>0;
   $("#bcP").textContent=per+(hasF?"":" · indique le forfait de la société ci-dessous")+(ms.length>1&&hasF?" · en moyenne "+kmSg(T.res/ms.length)+" par mois":"");
   const line=(l,n,v,cls)=>'<div class="bc-ln"><span>'+l+"<small>"+n+'</small></span><b class="kn '+cls+'">'+v+"</b></div>";
   $("#bcLines").innerHTML=line("Forfait de la société",hasF?esc(T.nF+" mois × "+kmDH(S.forf)):"pas encore indiqué","+ "+esc(kaN(T.forf)),"g")
-    +line("Ta part du gasoil",esc("NDF "+kaN(T.ndf)+" − consommé "+kaN(T.cons)+" · "+kmKm(T.km)),(T.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(T.part))),T.part<-0.004?"r":"g")
+    +line("Kilométrage − gasoil acheté",esc("NDF "+kaN(T.ndf)+" − pleins "+kaN(T.cons)+" · "+kmKm(T.km))+(KA.per==="m"?" · varie avec les pleins : regarde aussi « Cette année »":""),(T.part<-0.004?"− ":"+ ")+esc(kaN(Math.abs(T.part))),T.part<-0.004?"r":"g")
     +line("Dépenses voiture",T.km>0&&T.frais>0?esc(kmF2(T.frais/T.km)+" DH par km pro"):"assurance, vignette, entretien…","− "+esc(kaN(T.frais)),"r")
     +(+S.usAch>0?line("Usure de la voiture",esc(kmDH(kaUsM(S.usDu||ms[0])||((+S.usAch-(+S.usRev||0))/Math.max(1,Math.round((+S.usAns||1)*12))))+" par mois"),"− "+esc(kaN(T.us)),"r"):"");
-  const O=kaOdo();if(O){const sh=Math.min(1,O.pro/O.tot),rp=kmR2(T.forf+T.part-(T.frais+T.us)*sh);
+  const O=null;/* km-v11 : plus de part pro au compteur (km perso hors calcul, demande d’Anass) */if(O){const sh=Math.min(1,O.pro/O.tot),rp=kmR2(T.forf+T.part-(T.frais+T.us)*sh);
     $("#bcLines").insertAdjacentHTML("beforeend",'<div class="bc-pro">Au compteur, '+Math.round(sh*100)+' % de tes km sont pro. En comptant seulement cette part des dépenses'+(T.us>0?" et de l’usure":"")+' : <b class="kn">'+(rp<-0.004?"tu perds ":"tu gagnes ")+esc(kmDH(Math.abs(rp)))+"</b></div>")}
   const cs=Object.entries(T.cats).sort((a,b)=>b[1]-a[1]),mx=cs.length?cs[0][1]:1;
   $("#bcCats").innerHTML=cs.length?'<div class="bc-cats">'+cs.map(([c,v])=>'<div class="bc-c"><span>'+esc(kaCat(c)[1])+'</span><i><s style="width:'+(v/mx*100).toFixed(1)+'%"></s></i><b class="kn">'+esc(kaN(v))+"</b></div>").join("")+"</div>":"";
@@ -568,7 +576,7 @@ function kaBilan(){const ms=kaRange(KA.per),S=KM.S,hasF=+S.forf>0;
 function kaMonths(){const cur=KM.cur,first=kaFirstM(),ms=[];for(let i=11;i>=0;i--){const m=kmShift(cur,-i);if(m>=first||i===0)ms.push(m)}
   const R=ms.map(m=>({m,...kaCarM(m)})),T={km:0,part:0,car:0,res:0};R.forEach(r=>{T.km+=r.km;T.part+=r.part;T.car+=r.forf-r.frais-r.us;T.res+=r.res});
   const td=(v,c)=>'<td class="kn'+(c||"")+'">'+v+"</td>",sg=v=>(v<-0.004?"− ":"")+esc(kaN0(Math.abs(v)));
-  $("#bmT").innerHTML='<table class="bm-t"><thead><tr><th scope="col" style="width:20%">Mois</th><th scope="col" style="width:15%">Km</th><th scope="col" style="width:21%">Ta part</th><th scope="col" style="width:22%">Voiture</th><th scope="col" style="width:22%">Résultat</th></tr></thead><tbody>'
+  $("#bmT").innerHTML='<table class="bm-t"><thead><tr><th scope="col" style="width:20%">Mois</th><th scope="col" style="width:15%">Km</th><th scope="col" style="width:21%">Gasoil</th><th scope="col" style="width:22%">Voiture</th><th scope="col" style="width:22%">Résultat</th></tr></thead><tbody>'
     +R.slice().reverse().map(r=>'<tr><th scope="row">'+esc(kaMs(r.m)+" "+r.m.slice(2,4))+"</th>"+td(esc(kaN0(r.km)))+td(sg(r.part))+td(sg(r.forf-r.frais-r.us))+td(sg(r.res),r.res<-0.004?" neg":" pos")+"</tr>").join("")
     +'</tbody><tfoot><tr><th scope="row">Total</th>'+td(esc(kaN0(T.km)))+td(sg(T.part))+td(sg(T.car))+td(sg(T.res),T.res<-0.004?" neg":" pos")+"</tr></tfoot></table>"}
 
@@ -598,7 +606,8 @@ function kaRap(){const L=kaRaps();
   const u=L.find(r=>r.late||r.soon),b=$("#hRap");b.hidden=!u;
   if(u){b.className="kh-rap"+(u.late?" late":"");b.innerHTML='<b>'+(u.late?"En retard":"Rappel")+" : "+esc(kaCat(u.f.cat)[1])+"</b><span>"+esc(kaRapTx(u))+"</span>"}}
 /* ---------- consommation réelle (Bilan › Ma voiture) ---------- */
-function kaCons(){const R=kmConsReal(),S=KM.S,cur=+S.conso||0,O=kaOdo();
+/* km-v11 : la consommation n’entre plus dans aucun calcul (demande d’Anass) : carte cachée */
+function kaCons(){const b=$("#bcCons");if(b)b.hidden=true;return;const R=kmConsReal(),S=KM.S,cur=+S.conso||0,O=kaOdo();
   let h='<h2>Consommation de la voiture</h2><div class="cs-2"><div><span>Utilisée pour les calculs</span><b class="kn">'+esc(kmF2(cur))+' L/100</b><small>réglage</small></div>'
     +'<div'+(R?"":' class="na"')+'><span>Mesurée (plein à plein)</span><b class="kn">'+(R?esc(kmF2(R.l100))+" L/100":"—")+"</b><small>"+(R?R.n+" intervalle"+(R.n>1?"s":"")+" · "+esc(kmKm(R.km)):"pas encore mesurée")+"</small></div></div>";
   if(R){const gas=R.l100/100*kmPx(),net=(+S.indice||0)-gas;
@@ -640,7 +649,7 @@ function kaMount(){
     const add=document.createElement("button");add.type="button";add.className="ka-addb";add.dataset.add=k;add.innerHTML=KA_IC.plus+"Ajouter";bh.append(add);
     const row=document.createElement("div");row.className="ka-mvt";row.innerHTML="<span>Ce mois</span>";row.append(tot);bh.after(row)}
   $("#cpMv").append(mv);
-  $("#cpDet").append($("#kmCyc"),$("#kmPart"));
+  /* km-v11 : « Réservoir et ma part » du module (#kmCyc, #kmPart) reste rangé caché ; la Carte montre « Ton calcul » (kaCardP) */
   $("#bmX").append($("#kmXMonth").closest(".panel"));
   const st=$("#kmSF").closest("details");st.open=true;$("#bsSlot").append($("#kmIxIn").closest(".panel"),st);
   $("#kfCats").innerHTML=KA_CAT.map(c=>'<button type="button" role="radio" aria-checked="false" data-c="'+c[0]+'">'+esc(c[1])+"</button>").join("");
@@ -651,6 +660,7 @@ function kaMount(){
 
 /* ---------- évènements ---------- */
 document.addEventListener("click",e=>{
+  if(e.target.closest("#hTake, #cpTake")){e.preventDefault();kaTake();return}
   const ad=e.target.closest("[data-add]");if(ad){e.preventDefault();$("#kaMenu").hidden=true;kaSheet(ad.dataset.add||"menu");return}
   if(e.target.closest("[data-close]")){kaClose();return}
   const rt=e.target.closest("[data-rt]");if(rt){const t=(KA.rec||[])[+rt.dataset.rt];kaSheet("trip");if(t){$("#kmDesc").value=t.desc;$("#kmKm").value=t.km;kmSugg()}return}
