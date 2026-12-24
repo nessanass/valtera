@@ -139,7 +139,7 @@ function initFirebase(){
   firebase.initializeApp(CFG.firebase);auth=firebase.auth();fdb=firebase.firestore();
   try{fdb.settings({ignoreUndefinedProperties:true,cacheSizeBytes:200*1048576,merge:true})}catch(e){}
   return true}
-async function enablePersist(){try{await fdb.enablePersistence({synchronizeTabs:true})}catch(e){}}
+async function enablePersist(){try{await fdb.enablePersistence({synchronizeTabs:true})}catch(e){window.VT_PERSIST_ERR=(e&&e.code)||"err";try{console.warn("Cache hors ligne de Firestore indisponible :",window.VT_PERSIST_ERR)}catch(x){}}}
 const tCol=()=>fdb.collection("temoins"),pCol=()=>fdb.collection("temoins_priv"),phCol=()=>fdb.collection("photos");
 function cleanId(id){id=String(id||"").replace(/\//g,"_").trim().slice(0,140);if(!id||id==="."||id===".."||/^__.*__$/.test(id))id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);return id}
 function refStr(n){return "T-"+String(n).padStart(4,"0")}
@@ -1294,7 +1294,7 @@ function canVisites(){return isOwner()||(ME.modules.includes("visites")&&ME.role
 /* croquis : module à part, rangés hors de la fiche (visites_plans/{id de la fiche}) pour que le serveur puisse les refuser à qui n'a pas le module */
 function canCroquis(){return isOwner()||(canVisites()&&ME.modules.includes("croquis"))}
 const PLANS={},plCol=()=>fdb.collection("visites_plans");let plUnsub=null;
-function plansCached(v){if(!v||!canCroquis())return [];if(v.id&&PLANS[v.id])return PLANS[v.id];return Array.isArray(v.plans)?v.plans:[]}
+function plansCached(v){if(!v||!canCroquis())return [];if(v._local&&Array.isArray(v.plans))return v.plans;if(v.id&&PLANS[v.id])return PLANS[v.id];return Array.isArray(v.plans)?v.plans:[]}
 const nPlansOf=v=>v?(v.nPlans!=null?v.nPlans:Array.isArray(v.plans)?v.plans.length:0):0;
 async function plansFor(v){if(!v||!canCroquis())return [];if(Array.isArray(v.plans))return v.plans;if(v.id&&PLANS[v.id])return PLANS[v.id];
   if(!v.id||!nPlansOf(v))return [];try{const d=await plCol().doc(v.id).get();PLANS[v.id]=d.exists?(d.data().plans||[]):[]}catch(e){PLANS[v.id]=[]}return PLANS[v.id]}
@@ -1304,7 +1304,7 @@ async function rulesV36(){if(RULES36!==null||!isOwner())return RULES36!==false;
   try{await fdb.collection("requests").limit(1).get();RULES36=true}catch(e){if(e?.code==="permission-denied")RULES36=false}return RULES36!==false}
 /* une seule fois par fiche : les croquis enregistrés dans l'ancienne fiche passent dans visites_plans (même transaction, rien ne se perd) */
 let plMig=false;
-async function migratePlans(){if(plMig||!isOwner()||!navigator.onLine)return;const todo=visites.filter(v=>Array.isArray(v.plans));if(!todo.length)return;plMig=true;
+async function migratePlans(){if(plMig||!isOwner()||!navigator.onLine)return;const todo=visites.filter(v=>Array.isArray(v.plans)&&!v._local);if(!todo.length)return;plMig=true;
   if(!(await rulesV36())){plMig=false;return}
   for(const v of todo){try{await fdb.runTransaction(async t=>{const r=visCol().doc(v.id),d=await t.get(r);if(!d.exists)return;const x=d.data();if(!Array.isArray(x.plans))return;
     const {plans,...rest}=x;t.set(plCol().doc(v.id),{plans,createdBy:x.createdBy||ME.uid,updatedAt:Date.now()});t.set(r,{...rest,nPlans:plans.length})})}catch(e){}}
@@ -1369,18 +1369,28 @@ const visCol=()=>fdb.collection("visites");
 function visRefStr(n){return "V-"+String(n).padStart(4,"0")}
 
 /* ---------- données ---------- */
-function visMerge(){const m=new Map();["owner","mine"].forEach(k=>(visSrc[k]||[]).forEach(v=>m.set(v.id,v)));visites=[...m.values()];
+function visMerge(){const m=new Map();["owner","mine"].forEach(k=>(visSrc[k]||[]).forEach(v=>m.set(v.id,v)));
+  /* vt-v50 : copie de secours plus récente que la version connue (ou fiche absente) → on montre et on ouvre la copie, rien ne disparaît */
+  try{if(ME.uid&&typeof visMyLocals==="function")visMyLocals().forEach(c=>{const v=m.get(c.id),b=c.base||{};if(v&&(v.updatedAt||0)>=c.at)return;
+    m.set(c.id,{...(v||{}),...c.o,id:c.id,ref:(v&&v.ref)||b.ref||"",createdBy:(v&&v.createdBy)||b.createdBy||ME.uid,byName:(v&&v.byName)||b.byName||ME.name||"",
+      createdAt:(v&&v.createdAt)||b.createdAt||c.at,updatedAt:c.at,nPlans:Array.isArray(c.o.plans)?c.o.plans.length:nPlansOf(v||b),_local:true})})}catch(e){}
+  visites=[...m.values()];
   if(typeof setNb==="function")setNb("#nbVis",visites.length);if(curMod==="visites")renderVisites();if(curMod==="admin"&&typeof renderAdmin==="function")renderAdmin()}
 /* le propriétaire voit toutes les fiches ; les autres voient les leurs, plus celles du propriétaire si l'accès le permet (vérifié par le serveur) */
 function listenVisites(){if(visUnsub||!canVisites()||!fdb)return;setTimeout(visDraftRestore,1200);
-  const sub=(k,q,main)=>q.onSnapshot(s=>{visSrc[k]=s.docs.map(d=>({...d.data(),id:d.id}));visMerge();
+  const sub=(k,q,main)=>q.onSnapshot({includeMetadataChanges:true},s=>{visSrc[k]=s.docs.map(d=>({...d.data(),id:d.id}));
+    visPendSrc[k]=s.docs.filter(d=>d.metadata&&d.metadata.hasPendingWrites).map(d=>d.id);visPendSet();visMerge();
     if(main&&!s.metadata.fromCache){if(isOwner()){ensureVisCounter().then(fixVisRefs);migratePlans()}else fixVisRefs()}},
     e=>{if(main)toast(errMsg(e,"Fiches de visite indisponibles."));else{delete visSrc[k];visMerge()}});
   visSrc={};visUnsubs=[sub("mine",isOwner()?visCol():visCol().where("createdBy","==",ME.uid),true)];
-  if(canCroquis())visUnsubs.push((isOwner()?plCol():plCol().where("createdBy","==",ME.uid)).onSnapshot(s=>{s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PLANS[ch.doc.id];else PLANS[ch.doc.id]=ch.doc.data().plans||[]})},()=>{}));
+  if(canCroquis())visUnsubs.push((isOwner()?plCol():plCol().where("createdBy","==",ME.uid)).onSnapshot({includeMetadataChanges:true},s=>{s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PLANS[ch.doc.id];else PLANS[ch.doc.id]=ch.doc.data().plans||[]});
+    visPendSrc.plans=s.docs.filter(d=>d.metadata&&d.metadata.hasPendingWrites).map(d=>d.id);if(visPendSet()&&curMod==="visites")renderVisites()},()=>{}));
   visUnsub=()=>{visUnsubs.forEach(u=>{try{u()}catch(e){}});visUnsubs=[];visSrc={};Object.keys(PLANS).forEach(k=>delete PLANS[k])};
   if(!isOwner()&&(ME.visScope==="all"||ME.visScope==="shared"))fdb.doc("config/owner").get().then(d=>{const ou=d.exists?d.data().uid:null;if(!ou||!visUnsub||ou===ME.uid)return;
     let q=visCol().where("createdBy","==",ou);if(ME.visScope==="shared")q=q.where("shared","==",true);visUnsubs.push(sub("owner",q,false))}).catch(()=>{})}
+/* écritures pas encore confirmées par le serveur, par source (fiches, croquis) */
+let visPendSrc={};
+function visPendSet(){const n=new Set(Object.values(visPendSrc).flat());const ch=n.size!==VIS_PEND.size||[...n].some(x=>!VIS_PEND.has(x));VIS_PEND=n;if(ch)visPendUi();return ch}
 function stopVisites(){if(visUnsub){try{visUnsub()}catch(e){}visUnsub=null}}
 let visCounterOk=false;
 async function ensureVisCounter(){if(visCounterOk||!isOwner())return;visCounterOk=true;try{const c=await fdb.doc("counters/visites").get();if(!c.exists)await fdb.doc("counters/visites").set({n:Math.max(0,...visites.map(v=>+((v.ref||"").slice(2))||0))})}catch(e){visCounterOk=false}}
@@ -1403,11 +1413,12 @@ function renderVisites(){
     .sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0));
   $("#visCount").textContent=visites.length?visites.length+" fiche"+(visites.length>1?"s":""):"";
   if(!r.length){L.append(h("div",{class:"empty"},h("b",{text:visites.length?"Aucune fiche ne correspond.":"Aucune fiche de visite pour l’instant."}),h("p",{class:"meta",text:visites.length?"Change la recherche.":"Sur place, appuie sur « + Nouvelle fiche » : la date, le visiteur, la position GPS, la ville et le quartier se remplissent tout seuls, et Valtera propose les témoins proches comme éléments de référence."})));return}
-  r.forEach(v=>{const done=v.status==="terminee",k=kindOf(v),kl=k==="bien"?"Bâti":k==="terrain"?"Terrain":"Avancement";
+  const PD=typeof visPendIds==="function"?visPendIds():new Set();if(typeof visPendUi==="function")visPendUi();
+  r.forEach(v=>{const done=v.status==="terminee",k=kindOf(v),kl=k==="bien"?"Bâti":k==="terrain"?"Terrain":"Avancement",pend=PD.has(v.id);
     L.append(h("article",{class:"vcard",tabindex:"0",onclick:()=>openVisite(v),onkeydown:e=>{if(e.key==="Enter"&&e.target===e.currentTarget)openVisite(v)}},
       h("div",{class:"vk k-"+k},ic(k==="bien"?"building":k==="terrain"?"terrain":"crane",30),h("span",{text:kl})),
       h("div",{class:"vbd"},
-        h("div",{class:"top"},h("div",{class:"pills"},h("span",{class:"pill "+(done?"st-ok":"st-warn"),text:done?"Terminée":"Brouillon"}),isOwner()&&v.shared?h("span",{class:"pill st-share",text:"Partagée"}):null,v.createdBy&&v.createdBy!==ME.uid?h("span",{class:"pill st-by",text:"par "+(v.byName||v.visiteur||"un membre")}):null),h("span",{class:"date",text:v.date?new Date(v.date).toLocaleDateString("fr-FR"):""})),
+        h("div",{class:"top"},h("div",{class:"pills"},h("span",{class:"pill "+(done?"st-ok":"st-warn"),text:done?"Terminée":"Brouillon"}),pend?h("span",{class:"pill st-pend",style:"background:#fff1d6;color:#9a3412;border:1px solid #f59e0b",text:"Pas encore envoyée"}):null,isOwner()&&v.shared?h("span",{class:"pill st-share",text:"Partagée"}):null,v.createdBy&&v.createdBy!==ME.uid?h("span",{class:"pill st-by",text:"par "+(v.byName||v.visiteur||"un membre")}):null),h("span",{class:"date",text:v.date?new Date(v.date).toLocaleDateString("fr-FR"):""})),
         h("div",{class:"kv"},h("span",{class:"k",text:"Réf."}),h("span",{class:"v num",text:v.ref||"V-…"})),
         h("div",{class:"vt",text:visTitle(v)}),
         v.dossier?h("div",{class:"meta",text:"Dossier "+v.dossier}):null,
@@ -1530,13 +1541,13 @@ async function visWrite(id,o0,base,at){const {plans,...o}=o0;
   if(ref)bt.set(visCol().doc(id),data);else bt.set(visCol().doc(id),data,{merge:true});
   if(ck&&sep&&(pl.length||nPlansOf(base)))bt.set(plCol().doc(id),{plans:pl,createdBy:doc.createdBy,updatedAt:at});
   if(ck)PLANS[id]=pl;
-  const st=await commitSoft(bt.commit());if(!ref&&navigator.onLine)assignVisRef(id).catch(()=>{});return {st,doc}}
+  const done=bt.commit(),st=await commitSoft(done);if(!ref&&navigator.onLine)assignVisRef(id).catch(()=>{});return {st,doc,done}}
 function visCanDel(){return !!visEditing&&isOwner()}
 $("#visSave").onclick=async()=>{const o=readVisite(),b=$("#visSave");
   if(o.gps&&!coordsFrom(o.gps)){$("#visNote").textContent="Coordonnées illisibles : écris « latitude, longitude »."; return}
   b.disabled=true;clearTimeout(visAutoT);clearTimeout(visLocalT);
-  try{await visChain;const id=visEditing?.id||visNewId||visNewIdOf(),at=Date.now();const {st}=await visWrite(id,o,visEditing,at);
-    visBaseJ=visJ(o);visAutoN=0;visLocalDrop(id,at);
+  try{await visChain;const id=visEditing?.id||visNewId||visNewIdOf(),at=Date.now();visLocalPut(id,o,at,visEditing);const {st,done}=await visWrite(id,o,visEditing,at);
+    visBaseJ=visJ(o);visAutoN=0;visAck(id,at,done);
     $("#visDlg").close();toast(st==="queued"?"Fiche enregistrée sur l’appareil : envoi au retour du réseau.":"Fiche de visite enregistrée")}
   catch(e){$("#visNote").textContent=errMsg(e)}
   b.disabled=false};
@@ -1679,8 +1690,21 @@ $("#visTemoin").onclick=()=>{const v={...(visEditing||{}),...readVisite()};$("#v
    Elle reste dans la liste jusqu'à « Supprimer ». Une copie est aussi gardée sur l'appareil (localStorage)
    au cas où l'appli serait coupée avant l'envoi : elle est renvoyée à la prochaine ouverture (visDraftRestore).
    Une fiche neuve ouverte puis fermée sans rien toucher n'est pas créée.
-   Partagé avec Constat Pro (tools/cp_draft.js) : seules visWrite, visCanDel et la clé VIS_LOCAL changent. */
-const VIS_LOCAL="vt_vis_draft";
+   Partagé avec Constat Pro (tools/cp_draft.js) : seules visWrite, visCanDel et la clé VIS_LOCAL changent.
+   vt-v50 (Anass, 23/12/2026 : une fiche avec seulement un croquis, enregistrée plusieurs fois sur le terrain, perdue après « actualiser ») :
+   une copie de secours PAR FICHE (champs + croquis) est gardée sur l'appareil (localStorage vt_vis_local) AVANT chaque envoi,
+   et n'est effacée que quand le serveur a confirmé l'écriture (promesse du commit), pas quand l'envoi est seulement « en attente ».
+   Une fiche dont la copie est plus récente que la version connue s'affiche et s'ouvre depuis la copie ; au démarrage et au retour
+   du réseau, les copies pas encore sur le serveur sont renvoyées (visDraftRestore). Bandeau « pas encore envoyée » dans la liste. */
+const VIS_LOCAL="vt_vis_draft",VIS_LOCALS="vt_vis_local";
+/* copies de secours : {id: {uid,id,kind,base,o,at}} ; l'ancienne copie unique (vt_vis_draft) y est reprise */
+function visLocals(){let m={};try{m=JSON.parse(localStorage.getItem(VIS_LOCALS)||"{}")||{}}catch(e){m={}}
+  const old=LS.get(VIS_LOCAL,null);if(old&&old.id&&old.o&&!m[old.id]){m[old.id]=old;visLocalsSave(m)}if(old)LS.set(VIS_LOCAL,null);return m}
+function visLocalsSave(m){try{localStorage.setItem(VIS_LOCALS,JSON.stringify(m));return true}catch(e){toast("Mémoire du téléphone pleine : la copie de secours de la fiche n’a pas pu être gardée. Garde Valtera ouvert avec internet.");return false}}
+function visLocalPut(id,o,at,b){if(!id||!o||!ME.uid)return;const m=visLocals();if(m[id]&&(m[id].at||0)>at)return;
+  m[id]={uid:ME.uid,id,kind:o.kind||visKind,base:b?{ref:b.ref||"",createdBy:b.createdBy||"",byName:b.byName||"",createdAt:b.createdAt||0,nPlans:b.nPlans||0,shared:!!b.shared}:null,o:JSON.parse(JSON.stringify(o)),at};
+  visLocalsSave(m);visPendUi()}
+const visMyLocals=()=>Object.values(visLocals()).filter(c=>c&&c.id&&c.o&&c.uid===ME.uid);
 let visTouched=false,visBaseJ="",visNewId="",visCurId="",visAutoT=0,visLocalT=0,visChain=Promise.resolve(),visAutoN=0,visRestored=false;
 const visNewIdOf=()=>"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const visJ=o=>JSON.stringify(o);
@@ -1693,34 +1717,53 @@ function visShould(){return !visRO&&!!visCurId&&visTouched&&visJ(readVisite())!=
 function visTouch(){if(visRO||!$("#visDlg").open)return;visTouched=true;
   clearTimeout(visLocalT);visLocalT=setTimeout(visLocalKeep,600);
   clearTimeout(visAutoT);visAutoT=setTimeout(()=>visAutoSave(),2500)}
-function visLocalKeep(){clearTimeout(visLocalT);if(!visShould())return;const b=visEditing;
-  LS.set(VIS_LOCAL,{uid:ME.uid,id:visEditing?.id||visNewId,kind:visKind,
-    base:b?{ref:b.ref||"",createdBy:b.createdBy||"",byName:b.byName||"",createdAt:b.createdAt||0,nPlans:b.nPlans||0,shared:!!b.shared}:null,o:readVisite(),at:Date.now()})}
-function visLocalDrop(id,at){const L=LS.get(VIS_LOCAL,null);if(L&&L.id===id&&(!at||(L.at||0)<=at))LS.set(VIS_LOCAL,null)}
+function visLocalKeep(){clearTimeout(visLocalT);if(!visShould())return;visLocalPut(visEditing?.id||visNewId,readVisite(),Date.now(),visEditing)}
+/* effacée seulement si elle n'est pas plus récente que l'écriture confirmée */
+function visLocalDrop(id,at){const m=visLocals(),L=m[id];if(L&&(!at||(L.at||0)<=at)){delete m[id];visLocalsSave(m);visPendUi()}}
+/* après un envoi : la copie part quand le serveur confirme (tout de suite si c'est déjà fait) */
+function visAck(id,at,done){Promise.resolve(done).then(()=>visLocalDrop(id,at)).catch(()=>{})}
+/* fiches pas encore confirmées par le serveur : copies de secours + écritures en attente vues par Firestore */
+/* une écriture confirmée en moins de 2,5 s (en ligne) n'affiche rien : bandeau et étiquette seulement si l'envoi traîne, ou tout de suite hors ligne */
+let VIS_PEND=new Set(),visPendWas=0,visPendT0={},visPendTm=0;
+function visPendIds(){const s=new Map(),now=Date.now();VIS_PEND.forEach(k=>s.set(k,now));try{visMyLocals().forEach(c=>s.set(c.id,Math.min(s.get(c.id)||now,c.at||now)))}catch(e){}
+  Object.keys(visPendT0).forEach(k=>{if(!s.has(k))delete visPendT0[k]});const out=new Set();let soon=Infinity;
+  s.forEach((t,k)=>{visPendT0[k]=Math.min(visPendT0[k]||now,t);const age=now-visPendT0[k];if(!navigator.onLine||age>=2500)out.add(k);else soon=Math.min(soon,2500-age)});
+  if(soon<Infinity){clearTimeout(visPendTm);visPendTm=setTimeout(()=>{visPendUi();if(curMod==="visites"&&typeof renderVisites==="function")renderVisites()},soon+80)}
+  return out}
+function visPendUi(){const n=visPendIds().size,L=$("#visList");if(!L)return;let b=$("#visPend");
+  if(!b){b=h("div",{id:"visPend",role:"status",style:"display:none;margin:6px 0 10px;padding:10px 12px;border-radius:12px;background:#fff7e6;border:1px solid #f59e0b;color:#7c2d12;font-size:14px;line-height:1.35"});L.before(b)}
+  if(n){b.style.display="block";b.textContent="⏳ "+n+(n>1?" fiches pas encore envoyées":" fiche pas encore envoyée")+" au serveur : "+(n>1?"elles sont gardées":"elle est gardée")+" sur cet appareil. "+(navigator.onLine?"Envoi en cours… garde Valtera ouvert.":"Pas de réseau : garde Valtera ouvert ou rouvre-le avec internet, rien n’est perdu.")}
+  else{b.style.display="none";if(visPendWas&&navigator.onLine)toast("Tout est envoyé : fiches et croquis enregistrés en ligne.")}
+  visPendWas=n}
 function visHHMM(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
 function visDraftUi(st){const a=$("#visAuto");
   if(a)a.textContent=(st==="queued"?"Brouillon gardé sur l’appareil (envoi au retour du réseau)":"Brouillon enregistré automatiquement")+" · "+visHHMM();
   const v=visEditing;$("#visDel").hidden=!visCanDel();
   $("#visTitle").textContent=(v.ref?v.ref+" · ":"")+KINDS[visKind].label+(v.dossier?" · dossier "+v.dossier:"")}
 /* enregistrement automatique : instantané pris tout de suite, écritures l'une après l'autre */
+let visLastSt="";
 function visAutoSave(){clearTimeout(visAutoT);if(!visShould())return Promise.resolve(true);
   const o=readVisite(),j=visJ(o),id=visEditing?.id||visNewId,base=visEditing,at=Date.now(),isCur=()=>visCurId===id;
-  visBaseJ=j;
+  visBaseJ=j;visLocalPut(id,o,at,base);
   const run=visChain.then(async()=>{
-    try{const {st,doc}=await visWrite(id,o,base,at);visLocalDrop(id,at);
+    try{const {st,doc,done}=await visWrite(id,o,base,at);visAck(id,at,done);visLastSt=st;
       if(isCur()){visEditing={...(visEditing||{}),...doc,id};visNewId="";visAutoN++;visDraftUi(st)}
       return true}
     catch(e){if(isCur()){if(visBaseJ===j)visBaseJ="";const a=$("#visAuto");if(a)a.textContent="Pas encore enregistrée : gardée sur l’appareil"}return false}});
   visChain=run.catch(()=>{});return run}
-/* au démarrage : une fiche restée sur l'appareil (appli coupée avant l'envoi) est renvoyée */
-async function visDraftRestore(){if(visRestored||!ME.uid||!fdb)return;visRestored=true;
-  const L=LS.get(VIS_LOCAL,null);if(!L||!L.o||!L.id||L.uid!==ME.uid)return;
-  if($("#visDlg").open&&visCurId===L.id)return;
-  try{const s=await visCol().doc(L.id).get(),cur=s.exists?{...s.data(),id:L.id}:null;
-    if(cur&&(cur.updatedAt||0)>=L.at){visLocalDrop(L.id);return}
-    await visWrite(L.id,L.o,cur||L.base,L.at);visLocalDrop(L.id,L.at);
-    toast("Une fiche non enregistrée a été retrouvée sur cet appareil : elle est dans la liste (Brouillon).")}
-  catch(e){visRestored=false}}
+/* au démarrage et au retour du réseau : les copies pas encore sur le serveur sont renvoyées (version du serveur lue sur le serveur) */
+async function visDraftRestore(){if(visRestored||!ME.uid||!fdb)return;const L=visMyLocals();if(!L.length)return;
+  if(!navigator.onLine)return;visRestored=true;let n=0,fail=false;
+  for(const c of L){if($("#visDlg").open&&visCurId===c.id)continue;
+    try{let s;try{s=await visCol().doc(c.id).get({source:"server"})}catch(e){fail=true;continue}
+      const cur=s.exists?{...s.data(),id:c.id}:null;
+      if(cur&&(cur.updatedAt||0)>=c.at){visLocalDrop(c.id,c.at);continue}
+      const {done}=await visWrite(c.id,c.o,cur||c.base,c.at);visAck(c.id,c.at,done);n++}
+    catch(e){fail=true}}
+  if(fail)visRestored=false;visPendUi();
+  if(n)toast(n>1?n+" fiches gardées sur cet appareil ont été renvoyées au serveur.":"Une fiche gardée sur cet appareil a été renvoyée au serveur : elle est dans la liste.")}
+window.addEventListener("online",()=>{visRestored=false;visPendUi();setTimeout(visDraftRestore,1500)});
+window.addEventListener("offline",()=>visPendUi());
 {const D=$("#visDlg");
   /* toute saisie dans la fiche (champs, cases, « Fiche terminée ») */
   D.addEventListener("input",e=>{if(e.isTrusted)visTouch()});
@@ -2740,13 +2783,11 @@ function ckSyncToggles(){$("#ckOrtho").textContent=CK.ortho?"Ortho "+CK.ortho+"�
   $("#ckSnapB").classList.toggle("on",CK.snap);$("#ckGridB").classList.toggle("on",CK.grid);$("#ckDimsB").classList.toggle("on",CK.dims);const tb=$("#ckTotB");if(tb)tb.classList.toggle("on",!!CK.plan&&CK.plan.tot!==false)}
 async function ckPersist(okMsg){
   if(!visPlansReady){toast("Les croquis de la fiche se chargent encore : réessaie dans un instant.");return false}
-  if(visEditing?.id&&!visRO){try{const pl=JSON.parse(JSON.stringify(visPlans)),b=fdb.batch();
-      if(await rulesV36()){b.update(visCol().doc(visEditing.id),{nPlans:pl.length,updatedAt:Date.now()});b.set(plCol().doc(visEditing.id),{plans:pl,createdBy:visEditing.createdBy||ME.uid,updatedAt:Date.now()})}
-      else b.update(visCol().doc(visEditing.id),{plans:pl,nPlans:pl.length,updatedAt:Date.now()});
-      const st=await commitSoft(b.commit());PLANS[visEditing.id]=pl;visEditing.nPlans=pl.length;
-      toast(st==="queued"?"Croquis enregistré sur l’appareil : envoi au retour du réseau.":okMsg);return true}catch(e){toast(errMsg(e,"Croquis gardé dans la fiche : enregistre la fiche."));return false}}
-  /* fiche neuve : le croquis l'enregistre tout de suite en brouillon (vt_draft.js) */
-  if(!visRO){visTouched=true;if(await visAutoSave()&&visEditing?.id){toast(okMsg);return true}}
+  /* vt-v50 : fiche neuve ou déjà là, le croquis est enregistré avec toute la fiche (visAutoSave, vt_draft.js) :
+     copie de secours sur l'appareil gardée jusqu'à la confirmation du serveur, même sans réseau ou si l'appli est rechargée */
+  if(!visRO){visTouched=true;visLastSt="";
+    if(await visAutoSave()&&visEditing?.id){toast(visLastSt==="queued"?"Croquis enregistré sur l’appareil : envoi au retour du réseau.":okMsg);return true}
+    toast("Croquis gardé sur l’appareil : il sera envoyé dès que possible.");return true}
   toast("Croquis gardé dans la fiche : il sera enregistré avec elle.");return true}
 async function ckSave(){if(!CK.plan||CK.ro)return;ckEndWall();CK.plan.name=$("#ckName").value.trim()||"Croquis";CK.plan.updatedAt=Date.now();
   const p=JSON.parse(JSON.stringify(CK.plan));if(CK.idx>=0)visPlans[CK.idx]=p;else{visPlans.push(p);CK.idx=visPlans.length-1}CK.dirty=false;renderCkList();
@@ -2794,6 +2835,8 @@ async function addPlansToPdf(doc,v){const ps=(await plansFor(v)).filter(p=>(p.it
   $("#ckPng").onclick=async()=>{if(!CK.plan)return;const img=await ckPng(CK.plan,2200,ckMeta($("#ckName").value||"plan",{...(visEditing||{}),...(typeof readVisite==="function"&&$("#visDlg").open?readVisite():{})}));if(!img){toast("Le croquis est vide.");return}
     const b=await new Promise(r=>img.canvas.toBlob(r,"image/png"));await saveFile("Croquis_"+(($("#ckName").value||"plan").replace(/[^\w-]+/g,"_"))+(visEditing?.dossier?"_"+visEditing.dossier:"")+".png",b)};
   $("#ckBack").onclick=()=>{if(CK.dirty&&!CK.ro){ckSave().then(()=>$("#ckDlg").close())}else $("#ckDlg").close()};
+  /* fermé par le geste Retour du téléphone sans « cancel » (ou cancel non annulable) : on enregistre quand même */
+  $("#ckDlg").addEventListener("close",()=>{if(CK.plan&&CK.dirty&&!CK.ro)ckSave()});
   $("#ckDlg").addEventListener("cancel",e=>{if(CK.cur){e.preventDefault();ckEndWall();return}if(CK.dirty&&!CK.ro){e.preventDefault();ckSave().then(()=>$("#ckDlg").close())}});
   window.addEventListener("resize",()=>{if($("#ckDlg").open)ckDraw()});
   if(typeof ResizeObserver==="function"){let last=null;new ResizeObserver(en=>{const r=en[0].contentRect;if(last&&$("#ckDlg").open&&CK.plan&&r.width&&r.height){CK.tx+=(r.width-last.w)/2;CK.ty+=(r.height-last.h)/2;ckDraw()}last={w:r.width,h:r.height}}).observe(st)}
