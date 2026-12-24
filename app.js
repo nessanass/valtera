@@ -2446,8 +2446,11 @@ function ckSvg(plan,V,o){o=o||{};const S=p=>[V.tx+p[0]*V.s,V.ty+p[1]*V.s],F=v=>v
     out.push('<g><rect x="'+F(M[0]-30)+'" y="'+F(M[1]-24)+'" width="60" height="20" rx="10" fill="'+brand+'"/><text x="'+F(M[0])+'" y="'+F(M[1]-13.5)+'" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="700" fill="#fff">'+ckM(L)+' m</text></g>');
     if(o.guide&&GL[o.guide.k]){const t=GL[o.guide.k],w=t.length*6.4+18;out.push('<g class="ckgtag" pointer-events="none"><rect x="'+F(M[0]-w/2)+'" y="'+F(M[1]+4)+'" width="'+F(w)+'" height="19" rx="9.5" fill="'+(GC[o.guide.k]||"#16a34a")+'"/><text x="'+F(M[0])+'" y="'+F(M[1]+14)+'" text-anchor="middle" dominant-baseline="middle" font-size="11.5" font-weight="700" fill="#fff">'+t+'</text></g>')}}
   if(o.pts)o.pts.forEach(p=>{const q=S(p);out.push('<circle cx="'+F(q[0])+'" cy="'+F(q[1])+'" r="5" fill="'+brand+'" stroke="#fff" stroke-width="2"/>')});
-  if(o.snapMark){const q=S(o.snapMark);out.push('<rect class="cksnap" x="'+F(q[0]-7)+'" y="'+F(q[1]-7)+'" width="14" height="14" fill="none" stroke="#16a34a" stroke-width="2"/>')}
+  if(o.snapMark){const q=S(o.snapMark);out.push(o.snapMid?'<path class="cksnap ckmid" d="M'+F(q[0])+','+F(q[1]-8)+'L'+F(q[0]+8)+','+F(q[1])+'L'+F(q[0])+','+F(q[1]+8)+'L'+F(q[0]-8)+','+F(q[1])+'Z" fill="none" stroke="#16a34a" stroke-width="2"/>':'<rect class="cksnap" x="'+F(q[0]-7)+'" y="'+F(q[1]-7)+'" width="14" height="14" fill="none" stroke="#16a34a" stroke-width="2"/>')}
   if(o.snapOn){const q=S(o.snapOn);out.push('<circle class="cksnapon" cx="'+F(q[0])+'" cy="'+F(q[1])+'" r="6.5" fill="none" stroke="#16a34a" stroke-width="2"/>')}
+  /* vt-v51 : ce que l'aimant a pris, écrit à côté du point */
+  if(o.snapLab&&(o.snapMark||o.snapOn)){const q=S(o.snapOn||o.snapMark),t=o.snapLab,w=t.length*6.3+14,x=Math.min(V.W-w-4,q[0]+11),y=Math.max(4,q[1]-30);
+    out.push('<g class="cksnaplab" pointer-events="none"><rect x="'+F(x)+'" y="'+F(y)+'" width="'+F(w)+'" height="18" rx="9" fill="#16a34a"/><text x="'+F(x+w/2)+'" y="'+F(y+9.5)+'" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="#fff">'+t+'</text></g>')}
   if(o.title){out.push('<text x="24" y="38" font-size="22" font-weight="700" fill="'+ink+'">'+ckEsc(o.title)+'</text>');if(o.sub)out.push('<text x="24" y="62" font-size="14" fill="#64748b">'+ckEsc(o.sub)+'</text>')}
   if(o.scaleBar){const m=o.scaleBar,x=24,y=V.H-28,w=m*V.s;out.push('<g stroke="'+ink+'" stroke-width="2"><line x1="'+x+'" y1="'+y+'" x2="'+F(x+w)+'" y2="'+y+'"/><line x1="'+x+'" y1="'+(y-6)+'" x2="'+x+'" y2="'+(y+6)+'"/><line x1="'+F(x+w)+'" y1="'+(y-6)+'" x2="'+F(x+w)+'" y2="'+(y+6)+'"/></g><text x="'+F(x+w+10)+'" y="'+(y+5)+'" font-size="14" fill="'+ink+'">'+m+' m</text>')}
   const defs='<defs><marker id="ckTick" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M2,8 L8,2" stroke="'+(o.dimCol||"#c2410c")+'" stroke-width="1.6"/></marker><marker id="ckArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="'+ink+'"/></marker></defs>';
@@ -2488,17 +2491,26 @@ const CK_TOOLS=[["select","Sélection / déplacer",'<path d="M5 3l12 6-5 1.6L10 
   ["dim","Cote",'<path d="M3 13h14M3 10v6M17 10v6"/><path d="M8 7h4" stroke-width="1.4"/>'],
   ["text","Texte",'<path d="M4 5h12M10 5v11"/>'],["erase","Gomme",'<path d="M3 15l7-7 5 5-4 4H7z"/><path d="M11 17h6"/>']];
 function ckIcon(p){return '<svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'}
+/* vt-v51 : loupe au-dessus du doigt (le doigt cache le point) : centrée sur le point qui sera posé, avec une croix */
+function ckLoupeDraw(svg,V){let L=$("#ckLoupe");const st=$("#ckStage");if(!st)return;if(!CK.loupe||!svg){if(L)L.style.display="none";return}
+  if(!L){L=document.createElement("div");L.id="ckLoupe";L.setAttribute("aria-hidden","true");L.style.cssText="position:absolute;width:132px;height:132px;border-radius:50%;overflow:hidden;pointer-events:none;z-index:6;border:3px solid #fff;box-shadow:0 6px 20px rgba(15,23,42,.38);background:#fff";st.append(L)}
+  const r=st.getBoundingClientRect(),fx=CK.loupe.x-r.left,fy=CK.loupe.y-r.top,R=66,Z=2.2;/* au-dessus du doigt ; s'il n'y a pas la place, à côté (jamais dessous : la main cache) */
+  let lx=fx-R,ly=fy-R-104;if(ly<4){ly=Math.max(4,fy-2*R-12);lx=fx>r.width/2?fx-2*R-36:fx+36}lx=Math.max(4,Math.min(r.width-2*R-4,lx));ly=Math.min(r.height-2*R-4,ly);
+  const fp=CK.hov&&CK.hov.p?[V.tx+CK.hov.p[0]*V.s,V.ty+CK.hov.p[1]*V.s]:[fx,fy];
+  L.style.display="block";L.style.left=lx+"px";L.style.top=ly+"px";
+  L.innerHTML='<div style="position:absolute;left:0;top:0;width:'+V.W+'px;height:'+V.H+'px;transform-origin:0 0;transform:translate('+(R-fp[0]*Z).toFixed(1)+'px,'+(R-fp[1]*Z).toFixed(1)+'px) scale('+Z+')">'+svg+'</div>'+
+    '<div style="position:absolute;left:'+(R-10)+'px;top:'+(R-.75)+'px;width:20px;height:1.5px;background:#e11d48"></div><div style="position:absolute;left:'+(R-.75)+'px;top:'+(R-10)+'px;width:1.5px;height:20px;background:#e11d48"></div>'}
 function ckView(){const st=$("#ckStage").getBoundingClientRect();return {W:Math.max(50,Math.round(st.width)),H:Math.max(50,Math.round(st.height)),s:CK.s,tx:CK.tx,ty:CK.ty}}
 function ckDraw(){if(!CK.plan)return;const V=ckView();const o={grid:CK.grid,dims:CK.dims,sel:CK.sel,bg:"#ffffff",hit:!CK.ro&&(CK.tool==="select"||CK.tool==="erase")?CK.tool:"",hitW:CK_COARSE?22:16,ghost:!CK.ro&&CK.tool==="dim",brand:getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#1d6fe0"};
-  if((CK.tool==="wall"||CK.tool==="line")&&CK.cur&&CK.hov){const last=CK.cur.pts[CK.cur.pts.length-1];if(last){o.prev=[last,CK.hov.p];if(CK.hov.g)o.guide={from:last,a:CK.hov.g.a,k:CK.hov.g.k}}}
+  if((CK.tool==="wall"||CK.tool==="line")&&(CK.cur||CK.dragFrom)&&CK.hov){const last=CK.cur?CK.cur.pts[CK.cur.pts.length-1]:CK.dragFrom;if(last){o.prev=[last,CK.hov.p];if(CK.hov.g)o.guide={from:last,a:CK.hov.g.a,k:CK.hov.g.k};if(CK.dragFrom)o.pts=[CK.dragFrom]}}
   if((CK.tool==="dim"||CK.tool==="rect")&&CK.ptA){o.pts=[CK.ptA];if(CK.hov&&CK.tool==="dim"){o.prev=[CK.ptA,CK.hov.p];if(CK.hov.g)o.guide={from:CK.ptA,a:CK.hov.g.a,k:CK.hov.g.k}}
     if(CK.hov&&CK.tool==="rect"){const a=CK.ptA,b=CK.hov.p;o.tmpRect=[a,b]}}
-  if(CK.hov&&CK.hov.snap){if(CK.hov.al){o.snapMark=CK.hov.al;o.alLine=[CK.hov.al,CK.hov.p]}else if(CK.hov.on)o.snapOn=CK.hov.p;else o.snapMark=CK.hov.p}
+  if(CK.hov&&CK.hov.snap){if(CK.hov.al){o.snapMark=CK.hov.al;o.alLine=[CK.hov.al,CK.hov.p]}else if(CK.hov.on)o.snapOn=CK.hov.p;else{o.snapMark=CK.hov.p;o.snapMid=!!CK.hov.mid}o.snapLab=CK.hov.lab||""}
   let svg=ckSvg(CK.plan,V,o);
   if(o.tmpRect){const [a,b]=o.tmpRect,S=p=>[V.tx+p[0]*V.s,V.ty+p[1]*V.s],A=S(a),B=S(b);const w=Math.abs(b[0]-a[0]),hh=Math.abs(b[1]-a[1]);
     svg=svg.replace("</svg>",'<rect x="'+Math.min(A[0],B[0])+'" y="'+Math.min(A[1],B[1])+'" width="'+Math.abs(B[0]-A[0])+'" height="'+Math.abs(B[1]-A[1])+'" fill="rgba(29,111,224,.08)" stroke="'+o.brand+'" stroke-width="2" stroke-dasharray="7 5"/><text x="'+((A[0]+B[0])/2)+'" y="'+((A[1]+B[1])/2)+'" text-anchor="middle" font-size="13" font-weight="700" fill="'+o.brand+'">'+ckM(w)+' × '+ckM(hh)+'</text></svg>')}
   if(CK.plan.tot!==false)svg=svg.replace(/<\/svg>$/,ckTotCard(CK.plan,V)+"</svg>");
-  $("#ckSvg").outerHTML=svg.replace("<svg ",'<svg id="ckSvg" ');
+  $("#ckSvg").outerHTML=svg.replace("<svg ",'<svg id="ckSvg" ');ckLoupeDraw(svg,V);
   $("#ckZoom").textContent=Math.round(CK.s/50*100)+" %";
   const T=ckTotals(CK.plan);$("#ckInfo").textContent=T.rooms.length?"Total "+ckM(T.tot).replace(/,00$/,"")+" m² · "+T.rooms.length+" pièce"+(T.rooms.length>1?"s":""):""}
 /* pièces fermées : nom (texte posé dedans) et surface */
@@ -2542,29 +2554,33 @@ function ckGuideCands(from,skip){const D=Math.PI/180,C=[],abs=CK.ortho===45?[0,4
   ckSegsAll(skip).forEach(([a,b])=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-3||ckDistSeg(from,a,b).d>1e-3)return;const r=Math.atan2(b[1]-a[1],b[0]-a[0]);
     [0,90,180,270].forEach(d=>{const x=r+d*D;if(!C.some(c=>ckAngD(c.a,x)<.5*D))C.push({a:x,k:d%180===0?"par":"perp"})})});return C}
 /* point du trait le plus proche, à un multiple de 5 cm depuis le début du segment (reste exactement sur le trait) */
+/* vt-v51 : milieux des murs et des lignes (aimant « Milieu ») */
+function ckMids(skip){return ckSegsAll(skip).map(([a,b])=>[(a[0]+b[0])/2,(a[1]+b[1])/2])}
 function ckNearSeg(p,lim,skip){let best=null,bd=lim;ckSegsAll(skip).forEach(([a,b])=>{const r=ckDistSeg(p,a,b);if(r.d<bd){bd=r.d;const L=Math.hypot(b[0]-a[0],b[1]-a[1]),t=L?Math.max(0,Math.min(L,Math.round(r.t*L/.05)*.05))/L:0;best=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}});return best}
 function ckRayHit(from,u,p,lim,skip){let best=null,bd=lim;ckSegsAll(skip).forEach(([a,b])=>{if(ckDistSeg(from,a,b).d<1e-3)return;const e=[b[0]-a[0],b[1]-a[1]],den=u[0]*e[1]-u[1]*e[0];if(Math.abs(den)<1e-9)return;
   const wx=a[0]-from[0],wy=a[1]-from[1],t=(wx*e[1]-wy*e[0])/den,s=(wx*u[1]-wy*u[0])/den;if(t<=.02||s<-1e-6||s>1+1e-6)return;const x=[from[0]+u[0]*t,from[1]+u[1]*t],d=Math.hypot(x[0]-p[0],x[1]-p[1]);if(d<bd){bd=d;best=x}});return best}
 function ckSnap(w,from,skip){let p=w.slice();const R=ckSnapR(),D=Math.PI/180,onT=CK.tool==="wall"||CK.tool==="line"||CK.tool==="dim";
   const vs=CK.snap?ckVerts(skip):[],near=(q,lim,ex)=>{let best=null,bd=lim;vs.forEach(v=>{if(ex&&Math.hypot(v[0]-ex[0],v[1]-ex[1])<1e-6)return;const d=Math.hypot(v[0]-q[0],v[1]-q[1]);if(d<bd){bd=d;best=v}});return best};
-  if(!from){if(CK.snap){const v=near(p,R);if(v)return {p:v.slice(),snap:true};
-      if(onT){const q=ckNearSeg(p,R*.7,skip);if(q)return {p:q.map(ckR),snap:true,on:true}}
+  const ms=CK.snap&&onT?ckMids(skip):[],nearM=(q,lim)=>{let best=null,bd=lim;ms.forEach(m=>{const d=Math.hypot(m[0]-q[0],m[1]-q[1]);if(d<bd){bd=d;best=m}});return best};
+  if(!from){if(CK.snap){const v=near(p,R);if(v)return {p:v.slice(),snap:true,lab:"Bout"};
+      if(onT){const m=nearM(p,R*.8);if(m)return {p:m.map(ckR),snap:true,mid:true,lab:"Milieu"};
+        const q=ckNearSeg(p,R*.7,skip);if(q)return {p:q.map(ckR),snap:true,on:true,lab:"Sur la ligne"}}
       p=[Math.round(p[0]/.05)*.05,Math.round(p[1]/.05)*.05]}
     return {p:p.map(ckR),snap:false}}
   /* toucher le point de départ du segment (dernier point) = terminer, comme avant */
-  if(CK.snap&&Math.hypot(p[0]-from[0],p[1]-from[1])<14/CK.s&&vs.some(v=>Math.hypot(v[0]-from[0],v[1]-from[1])<1e-6))return {p:from.slice(),snap:true};
+  if(CK.snap&&Math.hypot(p[0]-from[0],p[1]-from[1])<10/CK.s&&vs.some(v=>Math.hypot(v[0]-from[0],v[1]-from[1])<1e-6))return {p:from.slice(),snap:true,lab:"Terminer"};
   const dx=p[0]-from[0],dy=p[1]-from[1];let L=Math.hypot(dx,dy),a=Math.atan2(dy,dx),g=null;
   {let best=null,bd=1e9;ckGuideCands(from,skip).forEach(c=>{const d=ckAngD(c.a,a);if(d<bd){bd=d;best=c}});if(best&&(CK.ortho||bd<=(CK_COARSE?7:5)*D))g=best}
   /* bouts voisins, du plus proche au plus loin : collé seulement s'il est dans la direction guide (± 3°) ;
      alignement seulement si le doigt est vraiment à sa hauteur (≤ 10 px au doigt, 7 px à la souris, le long de la droite) : sinon le point reste celui du doigt */
-  const cand=CK.snap?vs.filter(v=>!(Math.abs(v[0]-from[0])<1e-6&&Math.abs(v[1]-from[1])<1e-6)).map(v=>[v,Math.hypot(v[0]-p[0],v[1]-p[1])]).filter(x=>x[1]<R).sort((a,b)=>a[1]-b[1]).map(x=>x[0]):[];
-  for(const v of cand){const av=Math.atan2(v[1]-from[1],v[0]-from[0]);
-    if(!g)return {p:v.slice(),snap:true};
-    if(ckAngD(av,g.a)<=3*D)return {p:v.slice(),snap:true,g};
+  const cand=CK.snap?vs.map(v=>[v,"Bout"]).concat(ms.map(m=>[m,"Milieu"])).filter(([v])=>!(Math.abs(v[0]-from[0])<1e-6&&Math.abs(v[1]-from[1])<1e-6)).map(([v,k])=>[v,k,Math.hypot(v[0]-p[0],v[1]-p[1])*(k==="Milieu"?1.25:1)]).filter(x=>x[2]<R).sort((a,b)=>a[2]-b[2]):[];
+  for(const [v,k] of cand){const av=Math.atan2(v[1]-from[1],v[0]-from[0]),mid=k==="Milieu";
+    if(!g)return {p:v.slice(),snap:true,mid,lab:k};
+    if(ckAngD(av,g.a)<=3*D)return {p:v.slice(),snap:true,g,mid,lab:k};
     const u=[Math.cos(g.a),Math.sin(g.a)],t=(v[0]-from[0])*u[0]+(v[1]-from[1])*u[1],tf=dx*u[0]+dy*u[1];
-    if(t>.02&&Math.abs(tf-t)*CK.s<=(CK_COARSE?10:7))return {p:[from[0]+u[0]*t,from[1]+u[1]*t].map(ckR),snap:true,g,al:v.slice()}}
+    if(t>.02&&Math.abs(tf-t)*CK.s<=(CK_COARSE?10:7))return {p:[from[0]+u[0]*t,from[1]+u[1]*t].map(ckR),snap:true,g,al:v.slice(),lab:mid?"Aligné (milieu)":"Aligné"}}
   if(g){const u=[Math.cos(g.a),Math.sin(g.a)];
-    if(CK.snap&&onT){const x=ckRayHit(from,u,p,R,skip);if(x)return {p:x.map(ckR),snap:true,on:true,g}}
+    if(CK.snap&&onT){const x=ckRayHit(from,u,p,R,skip);if(x)return {p:x.map(ckR),snap:true,on:true,g,lab:"Sur la ligne"}}
     if(CK.snap)L=Math.round(L/.05)*.05;return {p:[from[0]+u[0]*L,from[1]+u[1]*L].map(ckR),snap:false,g}}
   if(CK.snap)p=[Math.round(p[0]/.05)*.05,Math.round(p[1]/.05)*.05];
   return {p:p.map(ckR),snap:false}}
@@ -2589,17 +2605,27 @@ function ckAddPoint(p){if(!CK.cur){CK.lastClosed=null;ckPush();CK.cur={t:CK.tool
   CK.fix=!!(CK.fixNext&&CK.cur&&CK.cur.pts.length>=2);CK.fixNext=false;if(CK.fix&&CK_COARSE)CK.kf="ckFixL";
   ckPanel();ckDraw()}
 function ckDirNow(){if(CK.cur&&CK.hov){const l=CK.cur.pts[CK.cur.pts.length-1],p=CK.hov.p;if(Math.hypot(p[0]-l[0],p[1]-l[1])>.05)return -Math.atan2(p[1]-l[1],p[0]-l[0])*180/Math.PI}return -CK.lastDir*180/Math.PI}
+/* vt-v51 (Anass, 24/12/2026 : « je fais la flèche, j'écris combien et ça part, puis la flèche encore ») :
+   une flèche sans longueur = direction choisie (en surbrillance), la longueur + ↵ trace dans cette direction ; avec une longueur, la flèche trace tout de suite.
+   « Sauter sans tracer » : la prochaine flèche + longueur déplace le point de départ sans dessiner (ex. 0,30 sous un angle existant). */
+const ckDirN=a=>({0:"→",45:"↗",90:"↑",135:"↖",180:"←",225:"↙",270:"↓",315:"↘"})[((Math.round(a)%360)+360)%360]||(ckM(((a%360)+360)%360).replace(/,00$/,"")+"°");
+function ckDirTap(a){const L=numIn($("#ckLen")?.value);if(!(L>0)){CK.dirSel=((a%360)+360)%360;ckPanel();toast((CK.jump?"Saut ":"Direction ")+ckDirN(a)+" : écris la longueur puis ↵");return}ckByLength(a)}
 function ckByLength(angDeg){const raw=($("#ckLen")?.value||"").trim(),pa=raw.match(/^@?\s*([\d.,]+)\s*[<∠]\s*(-?[\d.,]+)\s*$/);if(pa){$("#ckLen").value=pa[1];angDeg=toNum(pa[2])}
   const L=numIn($("#ckLen")?.value);if(!(L>0)){toast("Écris d’abord la longueur en mètres.");$("#ckLen")?.focus();return}
+  const a=-angDeg*Math.PI/180,off=p=>[ckR(p[0]+Math.cos(a)*L),ckR(p[1]+Math.sin(a)*L)];
+  if(CK.jump){CK.jump=false;let from;
+    if(CK.cur&&CK.cur.pts.length===1){ckPush();CK.cur.pts[0]=off(CK.cur.pts[0])}
+    else{if(CK.cur){from=CK.cur.pts[CK.cur.pts.length-1].slice();ckEndWall()}else{const lw=[...ckItems()].reverse().find(i=>(i.t==="wall"||i.t==="line")&&i.pts.length);from=lw?lw.pts[lw.pts.length-1].slice():[0,0]}ckAddPoint(off(from))}
+    CK.dirSel=((angDeg%360)+360)%360;toast("Départ déplacé de "+ckM(L)+" m "+ckDirN(angDeg)+" : trace maintenant.");const e=$("#ckLen");if(e)e.value="";ckPanel();ckDraw();ckFitIfOut();return}
   if(!CK.cur){const lw=[...ckItems()].reverse().find(i=>(i.t==="wall"||i.t==="line")&&i.pts.length);const start=lw?lw.pts[lw.pts.length-1].slice():[0,0];ckAddPoint(start)}
-  const last=CK.cur.pts[CK.cur.pts.length-1],a=-angDeg*Math.PI/180;ckAddPoint([ckR(last[0]+Math.cos(a)*L),ckR(last[1]+Math.sin(a)*L)]);CK.lastDir=a;
-  const e=$("#ckLen");if(e){e.value="";e.focus()}ckFitIfOut()}
+  const last=CK.cur.pts[CK.cur.pts.length-1];CK.dirSel=((angDeg%360)+360)%360;ckAddPoint(off(last));CK.lastDir=a;
+  const e=$("#ckLen");if(e){e.value="";if(!CK_COARSE)e.focus()}ckFitIfOut()}
 function ckFitIfOut(){const b=ckBounds(CK.plan);if(!b)return;const V=ckView(),S=p=>[CK.tx+p[0]*CK.s,CK.ty+p[1]*CK.s],A=S([b[0],b[1]]),B=S([b[2],b[3]]);if(A[0]<8||A[1]<8||B[0]>V.W-8||B[1]>V.H-8){const w=b[2]-b[0],hh=b[3]-b[1];CK.s=Math.max(4,Math.min(CK.s,(V.W-60)/Math.max(w,1),(V.H-60)/Math.max(hh,1)));CK.tx=V.W/2-(b[0]+w/2)*CK.s;CK.ty=V.H/2-(b[1]+hh/2)*CK.s;ckDraw()}}
 function ckFit(){const b=ckBounds(CK.plan),V=ckView();if(!b){CK.s=50;CK.tx=V.W/2;CK.ty=V.H/2;ckDraw();return}const w=b[2]-b[0],hh=b[3]-b[1];
   CK.s=Math.max(4,Math.min(400,Math.min((V.W-60)/Math.max(w,1),(V.H-60)/Math.max(hh,1))));CK.tx=V.W/2-(b[0]+w/2)*CK.s;CK.ty=V.H/2-(b[1]+hh/2)*CK.s;ckDraw()}
 function ckZoomAt(f,cx,cy){const r=$("#ckStage").getBoundingClientRect();const x=cx==null?r.width/2:cx-r.left,y=cy==null?r.height/2:cy-r.top;const ns=Math.max(4,Math.min(600,CK.s*f));
   CK.tx=x-(x-CK.tx)*ns/CK.s;CK.ty=y-(y-CK.ty)*ns/CK.s;CK.s=ns;ckDraw()}
-function ckSetTool(t){if(CK.ro&&t!=="select")return;ckEndWall();CK.lastClosed=null;CK.tool=t;CK.ptA=null;CK.sel=null;$$("#ckTools button").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));ckPanel();ckDraw()}
+function ckSetTool(t){if(CK.ro&&t!=="select")return;CK.dirSel=null;CK.jump=false;CK.pivot=null;CK.rotOpen=false;ckEndWall();CK.lastClosed=null;CK.tool=t;CK.ptA=null;CK.sel=null;$$("#ckTools button").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));ckPanel();ckDraw()}
 function ckChips(arr,cur,attr){return arr.map(v=>'<button type="button" class="ckchip'+(Math.abs(v-cur)<1e-6?" on":"")+'" data-'+attr+'="'+v+'">'+ckM(v)+'</button>').join("")}
 const CK_ROOMS=["Salon","Séjour","Chambre","Cuisine","SDB","WC","Hall","Couloir","Dégagement","Terrasse","Balcon","Cour","Jardin","Garage","Magasin","Mezzanine","Bureau","Réserve","Buanderie","Escalier"];
 const CK_COARSE=typeof matchMedia==="function"&&matchMedia("(pointer:coarse)").matches;
@@ -2611,13 +2637,15 @@ function ckPanel(){const P=$("#ckPanel");if(!P)return;let h="";const T=CK.tool;
   if(CK.ro){P.innerHTML=ckHead("LECTURE SEULE","Glisse pour te déplacer, pince ou molette pour zoomer.");return}
   if(T==="wall"||T==="line"){const n=CK.cur?CK.cur.pts.length:0;
     const fx=CK.fix&&CK.cur&&n>=2?(()=>{const p=CK.cur.pts,a=p[n-2],b=p[n-1];return Math.hypot(b[0]-a[0],b[1]-a[1])})():null;
-    h=ckHead(T==="wall"?"MUR":"LIGNE",n?"Écris la longueur puis touche la direction, ou trace au doigt puis corrige la longueur exacte.":"Touche le point de départ, ou écris une longueur et une direction : le tracé part du dernier point.",1)+
+    h=ckHead(T==="wall"?"MUR":"LIGNE",CK.jump?"Sauter sans tracer : flèche + longueur déplace le départ, rien n’est dessiné.":CK.dirSel!=null?"Direction "+ckDirN(CK.dirSel)+" : écris la longueur puis ↵ (ou une autre flèche).":n?"Flèche + longueur (dans l’ordre que tu veux), ou glisse le doigt : le trait part du dernier point.":"Pose le doigt sur le point de départ et glisse, ou touche-le puis flèche + longueur.",1)+
       (!CK.cur&&CK.lastClosed&&ckFind(CK.lastClosed)?ckRoomChips(CK.lastClosed):'')+
       (fx!=null?'<div class="ckfix"><b>Mur tracé : '+ckM(fx)+' m</b>'+ckNum("ckFixL","Longueur exacte (m)",ckM(fx),null,"sm")+'<button type="button" class="btn sm pri" id="ckFixGo">Corriger</button><button type="button" class="linkbtn" id="ckFixNo">C’est bon</button></div>':'')+
       '<div class="ckwork"><div class="ckcol"><div class="ckins">'+ckNum("ckLen","Longueur (m)",null,"ex. 3,5")+ckNum("ckAng","Angle (°)",null,"libre","sm")+'</div>'+ckKp()+'</div>'+
-      '<div class="ckpad" role="group" aria-label="Direction du segment">'+[[135,"↖"],[90,"↑"],[45,"↗"],[180,"←"],[null,"↵"],[0,"→"],[225,"↙"],[270,"↓"],[315,"↘"]].map(([a,s])=>a==null?'<button type="button" class="ckdir ckok" id="ckGo" title="Tracer : angle écrit, sinon même direction" aria-label="Tracer">'+s+'</button>':'<button type="button" class="ckdir" data-a="'+a+'" title="'+a+'°" aria-label="Direction '+a+'°">'+s+'</button>').join("")+'</div></div>'+
+      '<div class="ckpad" role="group" aria-label="Direction du segment">'+[[135,"↖"],[90,"↑"],[45,"↗"],[180,"←"],[null,"↵"],[0,"→"],[225,"↙"],[270,"↓"],[315,"↘"]].map(([a,s])=>a==null?'<button type="button" class="ckdir ckok" id="ckGo" title="Tracer dans la direction choisie" aria-label="Tracer">'+s+'</button>':'<button type="button" class="ckdir'+(CK.dirSel===a?' on':'')+'" data-a="'+a+'" title="'+a+'°" aria-label="Direction '+a+'°"'+(CK.dirSel===a?' style="outline:3px solid #16a34a;outline-offset:-3px"':'')+'>'+s+'</button>').join("")+'</div></div>'+
+
       '<div class="ckrow">'+(T==="wall"?'<label class="cksel"><span>Épaisseur</span><select id="ckTh">'+CK_TH.map(v=>'<option value="'+v+'"'+(Math.abs(v-CK.th)<1e-6?" selected":"")+'>'+ckM(v)+' m</option>').join("")+'</select></label>':'')+
       (n>=2?'<button type="button" class="btn sm" id="ckTurnL" title="Longueur écrite, à 90° à gauche du dernier segment">↰ 90°</button><button type="button" class="btn sm" id="ckTurnR" title="Longueur écrite, à 90° à droite du dernier segment">90° ↱</button>':'')+
+      '<button type="button" class="btn sm'+(CK.jump?' pri':'')+'" id="ckJump" aria-pressed="'+(CK.jump?'true':'false')+'" title="La prochaine flèche + longueur déplace le point de départ sans dessiner">'+(CK.jump?'✓ Sauter':'Sauter sans tracer')+'</button>'+
       '<button type="button" class="btn sm" id="ckUndoPt"'+(n?"":" disabled")+'>Annuler le point</button><button type="button" class="btn sm" id="ckClose"'+(n>=3?"":" disabled")+'>Fermer la pièce</button><button type="button" class="btn sm pri" id="ckEnd"'+(n?"":" disabled")+'>Terminer</button></div>'}
   else if(T==="rect"){const fr=CK.fixRect&&ckFind(CK.fixRect),wh=fr&&ckIsRect(fr)?ckRectWH(fr):null;
     h=ckHead("PIÈCE","Glisse d’un coin à l’autre sur le plan, ou écris les dimensions puis « Placer ».",1)+
@@ -2631,11 +2659,14 @@ function ckPanel(){const P=$("#ckPanel");if(!P)return;let h="";const T=CK.tool;
   else{const s=CK.sel&&ckFind(CK.sel.id);
     if(!s)h=ckHead("SÉLECTION","Touche un élément pour le modifier, ou une cote pour écrire sa longueur exacte. Glisse pour te déplacer, pince ou molette pour zoomer.");
     else if(s.t==="wall"||s.t==="line"){const sg=CK.sel.seg!=null?ckSegs(s)[CK.sel.seg]:null,L=sg?Math.hypot(sg[1][0]-sg[0][0],sg[1][1]-sg[0][1]):0;
-      h=ckHead(s.t==="wall"?"MUR":"LIGNE",sg?"Segment de "+ckM(L)+" m : écris la nouvelle longueur, la suite du tracé suit.":CK.sel.v!=null?"Glisse le point pour le déplacer.":"Touche un segment pour changer sa longueur.",!!sg)+
+      h=ckHead(s.t==="wall"?"MUR":"LIGNE",sg?(CK.rotOpen?"Segment de "+ckM(L)+" m : touche une flèche pour le tourner. Glisse-le pour l’accrocher (bout ou milieu).":"Segment de "+ckM(L)+" m : écris la nouvelle longueur, ou « Tourner… ». Glisse-le pour l’accrocher (bout ou milieu)."):CK.sel.v!=null?"Glisse le point pour le déplacer.":"Touche un segment pour changer sa longueur.",!!sg)+
         (ckIsRect(s)?(()=>{const wh=ckRectWH(s);return '<div class="ckfix"><b>Pièce '+ckM(wh[0])+' × '+ckM(wh[1])+' m = '+ckM(wh[0]*wh[1]).replace(/,00$/,"")+' m²</b>'+ckNum("ckRoomW","Largeur ↔ (m)",ckM(wh[0]),null,"sm")+ckNum("ckRoomH","Longueur ↕ (m)",ckM(wh[1]),null,"sm")+'<button type="button" class="btn sm pri" id="ckRoomGo">Appliquer</button></div>'})():'')+
         (s.t==="wall"&&s.closed&&!sg?ckRoomChips(s.id):'')+
-        (sg?'<div class="ckwork"><div class="ckcol"><div class="ckins">'+ckNum("ckSegL","Longueur (m)",ckM(L))+'</div>'+ckKp()+'</div><div class="ckcol"><button type="button" class="btn sm pri" id="ckSegGo">Appliquer</button><button type="button" class="btn sm" id="ckSegCote">'+(ckCoteHidden(s,CK.sel.seg)?"Afficher la cote":"Masquer la cote")+'</button></div></div>':'')+
+        (sg&&CK.rotOpen?(()=>{const pv=ckPivotOf(s,CK.sel.seg);return '<div class="ckrow ckrot"><span class="note" style="flex-basis:100%">Tourner '+(s.pts.length>2?"le tracé":"la ligne")+' : ce segment part vers…</span>'+[[0,"→"],[90,"↑"],[180,"←"],[270,"↓"],[45,"↗"],[135,"↖"],[225,"↙"],[315,"↘"]].map(([a,t])=>'<button type="button" class="btn sm ckrotb" data-rot="'+a+'" aria-label="Direction '+a+'°">'+t+'</button>').join("")+
+          '<span class="note" style="flex-basis:100%">Point qui ne bouge pas :</span>'+[["a","Début"],["m","Milieu"],["b","Fin"]].map(([k,t])=>'<button type="button" class="ckchip'+(pv===k?" on":"")+'" data-piv="'+k+'">'+t+'</button>').join("")+'</div>'})():'')+
+        (sg&&!CK.rotOpen?'<div class="ckwork"><div class="ckcol"><div class="ckins">'+ckNum("ckSegL","Longueur (m)",ckM(L))+'</div>'+ckKp()+'</div><div class="ckcol"><button type="button" class="btn sm pri" id="ckSegGo">Appliquer</button><button type="button" class="btn sm" id="ckSegCote">'+(ckCoteHidden(s,CK.sel.seg)?"Afficher la cote":"Masquer la cote")+'</button></div></div>':'')+
         '<div class="ckrow">'+(s.t==="wall"?'<label class="cksel"><span>Épaisseur</span><select id="ckSelTh">'+CK_TH.map(v=>'<option value="'+v+'"'+(Math.abs(v-(s.th||.2))<1e-6?" selected":"")+'>'+ckM(v)+' m</option>').join("")+'</select></label>':'')+
+        (sg?'<button type="button" class="btn sm'+(CK.rotOpen?' pri':'')+'" id="ckRotT">'+(CK.rotOpen?"Longueur…":"Tourner…")+'</button>':'')+
         (s.pts.length>2?'<button type="button" class="btn sm" id="ckTogClose">'+(s.closed?"Ouvrir":"Fermer la pièce")+'</button>':'')+(s.closed?'':'<button type="button" class="btn sm" id="ckContinue">Continuer le tracé</button>')+'<button type="button" class="btn sm bad" id="ckDel">Supprimer</button></div>'}
     else if(s.t==="door"||s.t==="win"){const opts=s.t==="door"?[.7,.8,.9,1,1.2,1.4,1.6]:[.6,.8,1,1.2,1.5,2,2.4];
       h=ckHead(s.t==="door"?"PORTE":"FENÊTRE","Largeur "+ckM(s.w)+" m. Glisse-la le long du mur pour la déplacer.")+'<div class="ckrow ckchips">'+ckChips(opts,s.w,"sw")+'</div><div class="ckrow">'+(s.t==="door"?'<button type="button" class="btn sm" id="ckFlip">Inverser les gonds</button><button type="button" class="btn sm" id="ckSide">Ouvrir de l’autre côté</button>':'')+'<button type="button" class="btn sm" id="ckMoveL">◀ 10 cm</button><button type="button" class="btn sm" id="ckMoveR">10 cm ▶</button><button type="button" class="btn sm bad" id="ckDel">Supprimer</button></div>'}
@@ -2654,11 +2685,12 @@ function ckWirePanel(){const on=(id,f)=>{const e=document.getElementById(id);if(
   on("ckFixRGo",()=>{const it=CK.fixRect&&ckFind(CK.fixRect);if(it)ckRoomApply(it,"ckFixW","ckFixH")});on("ckFixRNo",()=>{CK.fixRect=null;ckPanel()});
   on("ckKpT",()=>{CK.kp=!CK.kp;try{LS.set("vt_ck_kp",CK.kp)}catch(e){}const keep=ins.map(x=>[x.id,x.value]);ckPanel();keep.forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.value=v})});
   $$("#ckPanel [data-rn]").forEach(b=>b.onclick=()=>{$("#ckRn").value=b.dataset.rn});
-  $$("#ckPanel .ckdir[data-a]").forEach(b=>b.onclick=()=>ckByLength(+b.dataset.a));
+  $$("#ckPanel .ckdir[data-a]").forEach(b=>b.onclick=()=>ckDirTap(+b.dataset.a));
+  on("ckJump",()=>{CK.jump=!CK.jump;ckPanel()});
   const lastDeg=()=>{const p=CK.cur&&CK.cur.pts,n=p?p.length:0;if(n<2)return -CK.lastDir*180/Math.PI;const a=p[n-2],b=p[n-1];return -Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI};
-  on("ckTurnL",()=>ckByLength(lastDeg()+90));on("ckTurnR",()=>ckByLength(lastDeg()-90));
-  on("ckGo",()=>{const a=numIn(($("#ckAng")||{}).value);ckByLength(a!=null?a:ckDirNow())});
-  const len=$("#ckLen");if(len)len.onkeydown=e=>{const m={ArrowRight:0,ArrowUp:90,ArrowLeft:180,ArrowDown:270};if(e.key==="Enter"){e.preventDefault();const a=numIn(($("#ckAng")||{}).value);ckByLength(a!=null?a:ckDirNow())}else if(m[e.key]!=null){e.preventDefault();ckByLength(m[e.key])}};
+  on("ckTurnL",()=>ckDirTap(lastDeg()+90));on("ckTurnR",()=>ckDirTap(lastDeg()-90));
+  on("ckGo",()=>{const a=numIn(($("#ckAng")||{}).value);ckByLength(a!=null?a:CK.dirSel!=null?CK.dirSel:ckDirNow())});
+  const len=$("#ckLen");if(len)len.onkeydown=e=>{const m={ArrowRight:0,ArrowUp:90,ArrowLeft:180,ArrowDown:270};if(e.key==="Enter"){e.preventDefault();const a=numIn(($("#ckAng")||{}).value);ckByLength(a!=null?a:CK.dirSel!=null?CK.dirSel:ckDirNow())}else if(m[e.key]!=null){e.preventDefault();ckByLength(m[e.key])}};
   const th=$("#ckTh");if(th)th.onchange=()=>{CK.th=+th.value;if(CK.cur&&CK.cur.t==="wall"){CK.cur.th=CK.th;ckDraw()}};
   on("ckUndoPt",()=>{if(!CK.cur)return;ckPush();CK.cur.pts.pop();if(!CK.cur.pts.length){CK.plan.items=ckItems().filter(i=>i!==CK.cur);CK.cur=null}ckPanel();ckDraw()});
   on("ckClose",()=>{if(CK.cur&&CK.cur.pts.length>=3){ckPush();CK.cur.closed=true;CK.cur=null;ckPanel();ckDraw()}});on("ckEnd",ckEndWall);
@@ -2670,6 +2702,8 @@ function ckWirePanel(){const on=(id,f)=>{const e=document.getElementById(id);if(
   const s=CK.sel&&ckFind(CK.sel.id);if(!s)return;
   on("ckRoomGo",()=>ckRoomApply(s,"ckRoomW","ckRoomH"));
   on("ckDel",()=>{ckPush();CK.plan.items=ckItems().filter(i=>i.id!==s.id&&i.wid!==s.id);CK.sel=null;ckPanel();ckDraw()});
+  $$("#ckPanel [data-rot]").forEach(b=>b.onclick=()=>ckRotSeg(s,CK.sel.seg,+b.dataset.rot));on("ckRotT",()=>{CK.rotOpen=!CK.rotOpen;ckPanel()});
+  $$("#ckPanel [data-piv]").forEach(b=>b.onclick=()=>{CK.pivot=b.dataset.piv;ckPanel()});
   on("ckSegCote",()=>{const hid=ckCoteHidden(s,CK.sel.seg);ckPush();ckCoteToggle(s,CK.sel.seg,!hid);toast(hid?"Cote réaffichée.":"Cote masquée.");ckPanel();ckDraw()});
   on("ckSegGo",()=>{const L=numIn($("#ckSegL").value);if(!(L>0))return;
     if(ckIsRect(s)){const sg=ckSegs(s)[CK.sel.seg],wh=ckRectWH(s);ckPush();if(Math.abs(sg[0][1]-sg[1][1])<1e-3)ckResizeRect(s,L,wh[1]);else ckResizeRect(s,wh[0],L);toast("Cote : "+ckM(L)+" m");ckPanel();ckDraw();ckFitIfOut();return}
@@ -2686,6 +2720,13 @@ function ckWirePanel(){const on=(id,f)=>{const e=document.getElementById(id);if(
   const te=$("#ckTe");if(te)te.onchange=()=>{ckPush();s.s=te.value;ckDraw()};on("ckTs",()=>{ckPush();s.h=Math.max(.15,(s.h||.35)-.05);ckDraw()});on("ckTb",()=>{ckPush();s.h=Math.min(1.5,(s.h||.35)+.05);ckDraw()});
   on("ckDo",()=>{ckPush();s.o=((s.o||0)+.3)>1.8?-.9:(s.o||0)+.3;ckDraw()})}
 /* masquer une cote automatique sans toucher au mur (repris de Constat Pro, 08/12/2026) : it.nod = segments sans cote, CK.plan.nodT = cotes totales masquées ("w","h") */
+/* vt-v51 : point fixe pour tourner un segment : choix d'Anass (Début / Milieu / Fin), sinon le bout collé à autre chose, sinon le début */
+function ckTouches(it,q){return ckItems().some(x=>x.id!==it.id&&(x.t==="wall"||x.t==="line")&&x.pts&&ckSegs(x).some(([u,v])=>ckDistSeg(q,u,v).d<.01))}
+function ckPivotOf(it,i){if(CK.pivot)return CK.pivot;const sg=ckSegs(it)[i];if(!sg)return "a";return !ckTouches(it,sg[0])&&ckTouches(it,sg[1])?"b":"a"}
+function ckRotSeg(it,i,angDeg){const sg=ckSegs(it)[i];if(!sg)return;const [a,b]=sg,pv=ckPivotOf(it,i),P=pv==="b"?b.slice():pv==="m"?[(a[0]+b[0])/2,(a[1]+b[1])/2]:a.slice();
+  const th=Math.atan2(b[1]-a[1],b[0]-a[0]),tg=-angDeg*Math.PI/180,dl=tg-th;if(Math.abs(Math.atan2(Math.sin(dl),Math.cos(dl)))<1e-6){toast("Le segment va déjà vers "+ckDirN(angDeg)+".");return}
+  const c=Math.cos(dl),sn=Math.sin(dl);ckPush();it.pts=it.pts.map(([x,y])=>{const X=x-P[0],Y=y-P[1];return [ckR(P[0]+X*c-Y*sn),ckR(P[1]+X*sn+Y*c)]});
+  toast("Segment tourné vers "+ckDirN(angDeg)+" ("+({a:"début",m:"milieu",b:"fin"})[pv]+" fixe)");ckPanel();ckDraw();ckFitIfOut()}
 function ckSegKey(a,b){const k=p=>Math.round(p[0]*1000)+","+Math.round(p[1]*1000);return [k(a),k(b)].sort().join("|")}
 function ckCoteHidden(it,i){const sg=ckSegs(it)[i];return !!(sg&&it.nod&&it.nod.includes(ckSegKey(sg[0],sg[1])))}
 function ckCoteToggle(it,i,hide){const sg=ckSegs(it)[i];if(!sg)return;const cur=new Set(ckSegs(it).map(g=>ckSegKey(g[0],g[1]))),k=ckSegKey(sg[0],sg[1]);
@@ -2733,30 +2774,49 @@ function ckDown(e){if(e.target.closest&&e.target.closest(".ckzoom"))return;
   if(dh&&(CK.tool==="erase"||CK.tool==="select")&&ckNearSeg(ckS2W(e.clientX,e.clientY),(CK_COARSE?9:6)/CK.s+.1))dh=null;if(dh&&!CK.ro&&CK.tool==="dim"&&CK.ptrs.size===0&&!CK.ptA&&/^G/.test(dh.getAttribute("data-ck"))){e.preventDefault();ckCoteShow(dh.getAttribute("data-ck"));return}
   if(dh&&!CK.ro&&CK.tool==="erase"&&CK.ptrs.size===0){e.preventDefault();ckCoteHide(dh.getAttribute("data-ck"));return}if(dh&&!CK.ro&&CK.tool==="select"&&CK.ptrs.size===0){e.preventDefault();
     const [id,sg]=dh.getAttribute("data-ck").split("|");ckEndWall();CK.tool="select";$$("#ckTools button").forEach(b=>b.classList.toggle("on",b.dataset.tool==="select"));
-    CK.sel={id,seg:+sg};CK.kf="ckSegL";ckPanel();ckDraw();const l=$("#ckSegL");if(l){l.dataset.fresh="1";if(!CK_COARSE){l.focus();l.select()}}return}const st=$("#ckStage");st.setPointerCapture?.(e.pointerId);CK.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(!CK.sel||CK.sel.id!==id||CK.sel.seg!==+sg)CK.pivot=null;CK.sel={id,seg:+sg};CK.kf="ckSegL";ckPanel();ckDraw();const l=$("#ckSegL");if(l){l.dataset.fresh="1";if(!CK_COARSE){l.focus();l.select()}}return}const st=$("#ckStage");st.setPointerCapture?.(e.pointerId);CK.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(CK.ptrs.size===2){const [a,b]=[...CK.ptrs.values()];CK.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};CK.drag=null;return}
   const w=ckS2W(e.clientX,e.clientY);CK.drag={x0:e.clientX,y0:e.clientY,moved:false,w,btn:e.button};
   if(e.button===1||e.button===2){CK.drag.pan=true;return}
-  if(CK.tool==="select"&&!CK.ro){const h=ckHit(w);if(h){CK.sel=h;CK.drag.obj=h;CK.drag.snap0=JSON.stringify(ckItems());ckPanel();ckDraw()}else CK.drag.pan=true}
+  if(CK.tool==="select"&&!CK.ro){const h=ckHit(w);if(h){if(!CK.sel||CK.sel.id!==h.id||CK.sel.seg!==h.seg)CK.pivot=null;CK.sel=h;CK.drag.obj=h;CK.drag.snap0=JSON.stringify(ckItems());ckPanel();ckDraw()}else CK.drag.pan=true}
   else if(CK.tool==="select"||CK.ro)CK.drag.pan=true;
-  else if(CK.tool==="rect"||CK.tool==="dim"){if(!CK.ptA){CK.ptA=ckSnap(w).p;CK.drag.started=true;ckPanel()}}}
+  else if(CK.tool==="rect"||CK.tool==="dim"){if(!CK.ptA){CK.ptA=ckSnap(w).p;CK.drag.started=true;ckPanel()}}
+  /* vt-v51 : sans tracé en cours, le point où l'on pose le doigt est le départ (avant : c'était là où on le levait) */
+  else if(CK.tool==="wall"||CK.tool==="line"){if(!CK.cur){CK.drag.start=ckSnap(w,null);CK.hov=CK.drag.start}else CK.hov=ckSnap(w,CK.cur.pts[CK.cur.pts.length-1])}
+  if(!CK.ro&&e.pointerType==="touch"&&["wall","line","dim","rect"].includes(CK.tool))CK.loupe={x:e.clientX,y:e.clientY};
+  ckDraw()}
 function ckMove(e){if(CK.ptrs.has(e.pointerId))CK.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(CK.pinch&&CK.ptrs.size===2){const [a,b]=[...CK.ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;CK.tx+=mx-CK.pinch.mx;CK.ty+=my-CK.pinch.my;ckZoomAt(d/CK.pinch.d,mx,my);CK.pinch={d,mx,my};return}
+  if(CK.loupe&&CK.ptrs.has(e.pointerId))CK.loupe={x:e.clientX,y:e.clientY};
+  if(CK.pinch&&CK.ptrs.size===2){CK.loupe=null;const [a,b]=[...CK.ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;CK.tx+=mx-CK.pinch.mx;CK.ty+=my-CK.pinch.my;ckZoomAt(d/CK.pinch.d,mx,my);CK.pinch={d,mx,my};return}
   const w=ckS2W(e.clientX,e.clientY),D=CK.drag;
   if(D){if(Math.hypot(e.clientX-D.x0,e.clientY-D.y0)>6)D.moved=true;
     if(D.pan){if(D.moved){CK.tx+=e.clientX-(D.lx??D.x0);CK.ty+=e.clientY-(D.ly??D.y0);D.lx=e.clientX;D.ly=e.clientY;ckDraw()}return}
     if(D.obj&&D.moved){const it=ckFind(D.obj.id);if(!it)return;if(!D.pushed){CK.hist.push(D.snap0);CK.fut=[];D.pushed=true;CK.dirty=true}
       if(D.obj.v!=null&&it.pts){const prev=it.pts[D.obj.v-1]||(it.closed?it.pts[it.pts.length-1]:null);it.pts[D.obj.v]=ckSnap(w,prev,{id:it.id,v:D.obj.v}).p}
-      else if(it.t==="text"||it.t==="stair"){const dx=w[0]-D.w[0],dy=w[1]-D.w[1];it.x=ckR(it.x+dx);it.y=ckR(it.y+dy);D.w=w}
+      else if(it.t==="text"||it.t==="stair"){const dx=(e.clientX-(D.mx??D.x0))/CK.s,dy=(e.clientY-(D.my??D.y0))/CK.s;it.x=ckR(it.x+dx);it.y=ckR(it.y+dy);D.mx=e.clientX;D.my=e.clientY}
       else if((it.t==="door"||it.t==="win")){const g=ckOpenGeo(it);if(g){const r=ckDistSeg(w,g.a,g.b);it.d=ckR(r.t*g.L)}}
-      else if(it.pts&&D.obj.seg!=null){const dx=w[0]-D.w[0],dy=w[1]-D.w[1];const sg=D.obj.seg,i=sg,j=(sg+1)%it.pts.length;[i,j].forEach(k=>it.pts[k]=[ckR(it.pts[k][0]+dx),ckR(it.pts[k][1]+dy)]);D.w=w}
+      else if(it.pts&&D.obj.seg!=null){const sg=D.obj.seg,i=sg,j=(sg+1)%it.pts.length;
+        /* vt-v51 : le segment glissé se colle (bout ou milieu) sur un bout ou le milieu d'une autre ligne, sinon pas de 5 cm */
+        /* déplacement mesuré à l'écran depuis le doigt posé : la vue peut se décaler quand le panneau change de hauteur */
+        if(!D.p0)D.p0=[it.pts[i].slice(),it.pts[j].slice()];
+        let d=[(e.clientX-D.x0)/CK.s,(e.clientY-D.y0)/CK.s];const a=D.p0[0],b=D.p0[1],mm=[(a[0]+b[0])/2,(a[1]+b[1])/2];CK.hov=null;
+        if(CK.snap){const R=ckSnapR(),T=[];ckItems().forEach(x=>{if(x.id===it.id)return;if((x.t==="wall"||x.t==="line")&&x.pts){x.pts.forEach(q=>T.push([q,"Bout"]));ckSegs(x).forEach(([u,v])=>T.push([[(u[0]+v[0])/2,(u[1]+v[1])/2],"Milieu"]))}else if(x.t==="dim")T.push([x.a,"Bout"],[x.b,"Bout"])});
+          let best=null,bd=R;[[a,"Bout"],[b,"Bout"],[mm,"Milieu"]].forEach(([q,qk])=>{const Q=[q[0]+d[0],q[1]+d[1]];T.forEach(([t,tk])=>{const dd=Math.hypot(t[0]-Q[0],t[1]-Q[1])*(qk==="Milieu"||tk==="Milieu"?1.25:1);if(dd<bd){bd=dd;best={t,tk,qk,Q}}})});
+          if(best){d=[d[0]+best.t[0]-best.Q[0],d[1]+best.t[1]-best.Q[1]];CK.hov={p:best.t.slice(),snap:true,mid:best.tk==="Milieu",lab:(best.qk==="Milieu"?"Milieu":"Bout")+" → "+best.tk.toLowerCase()}}
+          else d=[Math.round(d[0]/.05)*.05,Math.round(d[1]/.05)*.05]}
+        it.pts[i]=[ckR(a[0]+d[0]),ckR(a[1]+d[1])];it.pts[j]=[ckR(b[0]+d[0]),ckR(b[1]+d[1])]}
       ckDraw();return}}
-  if(CK.tool==="wall"||CK.tool==="line"){const last=CK.cur?CK.cur.pts[CK.cur.pts.length-1]:null;CK.hov=ckSnap(w,last);ckDraw()}
-  else if((CK.tool==="dim"||CK.tool==="rect")&&CK.ptA){CK.hov=ckSnap(w,CK.tool==="dim"?CK.ptA:null);ckDraw()}}
-function ckUp(e){if(!CK.ptrs.has(e.pointerId)&&!CK.pinch)return;CK.ptrs.delete(e.pointerId);if(CK.pinch){if(CK.ptrs.size<2)CK.pinch=null;CK.drag=null;return}
+  if(CK.tool==="wall"||CK.tool==="line"){const df=!CK.cur&&D&&D.start&&D.moved?D.start.p:null,last=CK.cur?CK.cur.pts[CK.cur.pts.length-1]:df;CK.dragFrom=df;
+    CK.hov=(!CK.cur&&D&&D.start&&!D.moved)?D.start:ckSnap(w,last);ckDraw()}
+  else if((CK.tool==="dim"||CK.tool==="rect")&&CK.ptA){CK.hov=ckSnap(w,CK.tool==="dim"?CK.ptA:null);ckDraw()}
+  else if(CK.loupe)ckDraw()}
+function ckUp(e){if(!CK.ptrs.has(e.pointerId)&&!CK.pinch)return;CK.ptrs.delete(e.pointerId);const hadL=!!CK.loupe;CK.loupe=null;CK.dragFrom=null;if(hadL)ckLoupeDraw();
+  if(CK.pinch){if(CK.ptrs.size<2)CK.pinch=null;CK.drag=null;return}
   const D=CK.drag;CK.drag=null;if(!D)return;const w=ckS2W(e.clientX,e.clientY);
-  if(D.pan||D.obj){if(D.obj&&D.pushed){ckDraft();ckPanel()}return}
+  if(D.pan||D.obj){if(D.obj&&D.pushed){ckDraft();ckPanel()}if(CK.hov){CK.hov=null;ckDraw()}return}
   if(CK.ro)return;
+  if((CK.tool==="wall"||CK.tool==="line")&&!CK.cur&&D.start&&D.moved){const a=D.start.p,b=ckSnap(w,a).p;ckAddPoint(a);
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])>.04){CK.fixNext=true;ckAddPoint(b)}CK.hov=null;ckDraw();return}
   if(CK.tool==="wall"||CK.tool==="line"){const last=CK.cur?CK.cur.pts[CK.cur.pts.length-1]:null;const p=ckSnap(w,last).p;
     if(CK.cur&&CK.cur.pts.length>=3){const s0=CK.cur.pts[0];if(Math.hypot(p[0]-s0[0],p[1]-s0[1])<14/CK.s){ckPush();CK.cur.closed=true;CK.lastClosed=CK.cur.id;CK.cur=null;toast("Pièce fermée : choisis son nom");ckPanel();ckDraw();return}}
     CK.fixNext=true;ckAddPoint(p);return}
@@ -2820,7 +2880,7 @@ async function addPlansToPdf(doc,v){const ps=(await plansFor(v)).filter(p=>(p.it
 /* ---------- câblage ---------- */
 (function(){const tb=$("#ckTools");if(!tb)return;tb.innerHTML=CK_TOOLS.map(([k,t,p])=>'<button type="button" data-tool="'+k+'" title="'+t+'" aria-label="'+t+'">'+ckIcon(p)+'<span>'+t.split(" ")[0]+'</span></button>').join("");
   $$("#ckTools button").forEach(b=>b.onclick=()=>ckSetTool(b.dataset.tool));
-  const st=$("#ckStage");st.addEventListener("pointerdown",ckDown);st.addEventListener("pointermove",ckMove);st.addEventListener("pointerup",ckUp);st.addEventListener("pointercancel",e=>{CK.ptrs.delete(e.pointerId);CK.pinch=null;CK.drag=null});
+  const st=$("#ckStage");st.addEventListener("pointerdown",ckDown);st.addEventListener("pointermove",ckMove);st.addEventListener("pointerup",ckUp);st.addEventListener("pointercancel",e=>{CK.ptrs.delete(e.pointerId);CK.pinch=null;CK.drag=null;CK.loupe=null;CK.dragFrom=null;ckLoupeDraw()});
   st.addEventListener("pointerleave",()=>{if(!CK.drag){CK.hov=null;ckDraw()}});st.addEventListener("contextmenu",e=>e.preventDefault());
   st.addEventListener("wheel",e=>{e.preventDefault();ckZoomAt(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
   $("#ckZin").onclick=()=>ckZoomAt(1.25);$("#ckZout").onclick=()=>ckZoomAt(1/1.25);$("#ckFit").onclick=ckFit;
