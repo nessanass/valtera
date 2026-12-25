@@ -120,7 +120,7 @@ function applyRoleUi(){
   ["#addBtn","#pasteBtn","#mPaste"].forEach(s=>{const e=$(s);if(e)e.hidden=!canAdd()});
   ["#importBtn","#csvBtn","#mRestore"].forEach(s=>{const e=$(s);if(e)e.hidden=!isOwner()});
   ["#exportBtn","#kmlExport","#mBackup"].forEach(s=>{const e=$(s);if(e)e.hidden=!canExport()});
-  $("#modAdmin").hidden=!isOwner();if(!isOwner()&&curMod==="admin")showMod(firstMod());
+  $("#modAdmin").hidden=!isOwner();{const ma=$("#mAdmin");if(ma)ma.hidden=!isOwner()}if(!isOwner()&&curMod==="admin")showMod(firstMod());
   {const r=!!ME.role;const mt=$("#mods [data-m=temoins]");if(mt)mt.hidden=r&&!canTem();const mc=$("#modCarte");if(mc)mc.hidden=r&&!canMap();
    $$("#views button").forEach(b=>b.hidden=r&&(b.dataset.v==="map"?!canMap():!canTem()));
    if(r&&curMod==="temoins"&&!canSeeTem())showMod(firstMod());else if(r&&canSeeTem()&&(view==="map"?!canMap():!canTem())){view=canTem()?"list":"map";LS.set("mc_view",view);shown=0}}
@@ -192,6 +192,7 @@ function listen(){
     if(ME.temScope==="all"&&ME.hideOwner&&Object.keys(TEAM).sort().join()!==old)listenTem();else scheduleRender()},()=>{}));
   unsubs.push(fdb.collection("etudes").where("createdBy","==",ME.uid).onSnapshot(s=>{etudes=s.docs.map(d=>({...d.data(),id:d.id}));if($("#etudesDlg").open)renderEtudes()},()=>{}));
   listenVisites();
+  unsubs.push(fdb.doc("config/map").onSnapshot(d=>{if(!d.exists&&d.metadata&&d.metadata.fromCache)return;esriSetKey(d.exists?d.data().esriKey:"")},()=>{}));
   unsubs.push(fdb.doc("config/settings").onSnapshot(d=>{if(d.exists){const x=d.data();for(const k in S)if(x[k]!=null&&isFinite(+x[k]))S[k]=+x[k];scheduleRender()}},()=>{}));
 }
 /* une seule fois : le sous-sol compte pour moitié, comme la mezzanine ; recalcule la surface pondérée des anciens témoins */
@@ -460,7 +461,7 @@ function openView(c){
       ["GPS",g?h("span",null,h("span",{class:"num",text:gpsStr(g)}),h("a",{class:"btn sm copy",href:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(gpsStr(g).replace(/\s/g,"")),target:"_blank",rel:"noopener",text:"Google Maps"}),h("a",{class:"btn sm copy",href:"https://www.google.com/maps/dir/?api=1&destination="+g[0]+","+g[1],target:"_blank",rel:"noopener",text:"Itinéraire"}),h("button",{class:"btn sm copy",type:"button",text:"Sur la carte",onclick:()=>{$("#view").close();showOnMap(c)}})):null]])),
     h("section",null,h("h3",{class:"vh",text:"Bien"}),dl([["Immeuble",c.bati],["Niveaux",c.niveaux],["Façades",c.facades],["Donne sur",c.vue],["Orientation",c.orient],["Env. commercial",c.envCom],["Env. urbain",c.envUrb],["Ascenseur",c.ascenseur],["Parking",c.parking],["Pièces",c.rooms],["État",c.state],["Standing",c.standing],["Âge",c.age?c.age+" ans":null]])),
     h("section",null,h("h3",{class:"vh",text:"Source et suivi"}),dl([
-      ["Nature",c.nature],["Titre foncier",c.tf?h("b",{class:"num",text:c.tf}):null],["Vendeur",c.vendeur],["Acheteur",c.acheteur],["Statut",c.status?h("span",{class:"chip "+statusClass(c.status),text:c.status}):null],["Canal",c.source],["Contact",c.contactName],["Téléphone",tel],
+      ["Nature",c.nature],["Titre foncier",c.tf?h("span",{class:"tfrow"},h("b",{class:"num",text:c.tf}),h("button",{class:"btn sm",type:"button",text:"Ouvrir Karazal",title:"Copie le n° du titre foncier et ouvre Karazal",onclick:()=>openKarazal(c.tf)})):null],["Vendeur",c.vendeur],["Acheteur",c.acheteur],["Statut",c.status?h("span",{class:"chip "+statusClass(c.status),text:c.status}):null],["Canal",c.source],["Contact",c.contactName],["Téléphone",tel],
       ["Annonce",c.link?h("a",{href:c.link,target:"_blank",rel:"noopener",text:"Ouvrir l’annonce"}):null],
       ["Référence",c.ref?h("b",{class:"num",text:c.ref}):null],["Code externe",c.code],["Dossier",c.dossier],["Ajouté par",c.byName],["Vérifié par",c.verifiedBy?c.verifiedBy+(c.verifiedAt?" le "+new Date(c.verifiedAt).toLocaleDateString("fr-FR"):""):null],
       [c.nature==="Transaction"?"Vendu le":"Relevé le",c.date?new Date(c.date).toLocaleDateString("fr-FR")+(isOld(c)?" (ancien)":""):"Sans date"],
@@ -719,12 +720,21 @@ function smartParse(raw){
   if(!out.niveaux){const rr=t.match(/\br\s*\+\s*(\d{1,2})\b/);if(rr)out.niveaux="R+"+rr[1]}
   const ynv=re=>{const v=LBL(re).toLowerCase();return /^(non|no|sans|0)\b/.test(v)?"Non":/^(oui|yes|avec|\d)/.test(v)?"Oui":""};
   const pkv=ynv(/(?:^|\n|;)[ \t]*(?:parking|garage)[ \t]*:[ \t]*([^\n;]*)/i),asv=ynv(/(?:^|\n|;)[ \t]*ascenseurs?[ \t]*:[ \t]*([^\n;]*)/i);if(pkv)out.parking=pkv;if(asv)out.ascenseur=asv;
-  const tfv=LBL(/(?:^|\n|;)[ \t]*(?:t\.?\s?f\.?|titre(?:\s+foncier)?|r[ée]quisition)[ \t]*(?:n[°o]\.?)?[ \t]*:[ \t]*([^\n;]*)/i);if(!EMPTY(tfv))out.tf=tfv.toUpperCase().replace(/\s+/g," ");
+  /* titre foncier : « TF : 12345/C » ou écrit sans étiquette (« T/9543/58/ », « TF 12345/C », « T.F. n° 10 080/C », « titre foncier n° 45678/63 ») */
+  const tfN=v=>v.toUpperCase().replace(/\s+/g," ").replace(/^T\s*\/\s*/,"").replace(/[\s\/*.]+$/,"").replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g,"$1").replace(/\s*\/\s*/g,"/").trim();
+  const tfv=LBL(/(?:^|\n|;)[ \t]*(?:t\.?\s?f\.?|titre(?:\s+foncier)?|r[ée]quisition)[ \t]*(?:n[°o]\.?)?[ \t]*:[ \t]*([^\n;]*)/i);if(!EMPTY(tfv))out.tf=tfN(tfv);
+  if(!out.tf){const tb=src.match(/(?:^|[\s;:,(*])(?:t\.?\s?f\.?|titre\s+foncier|t(?=\s*\/))\s*(?:n\s*[°o]\.?\s*)?[\s\/:]*(\d{1,3}(?:[ \u00a0]\d{3})+|\d{1,7})((?:[ \t]?\/[ \t]?[a-z0-9]{1,4}){0,2})[ \t]*\/?(?=$|[\s;,.)*])/i);
+    if(tb)out.tf=tfN(tb[1]+tb[2])}
   const ven=LBL(/(?:^|\n|;)[ \t]*vendeurs?[ \t]*:[ \t]*([^\n;]*)/i),ach=LBL(/(?:^|\n|;)[ \t]*(?:acheteurs?|acqu[ée]reurs?)[ \t]*:[ \t]*([^\n;]*)/i);
   if(!EMPTY(ven))out.vendeur=ven;if(!EMPTY(ach))out.acheteur=ach;
-  const dv=LBL(/(?:^|\n|;)[ \t]*date[ \t]*(?:de[ \t]*(?:la[ \t]*)?|d['’][ \t]*)?(?:vente|acte|achat|transaction|mutation|inscription)[ \t]*:[ \t]*([^\n;]*)/i),dm=dv.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})|(\d{4})-(\d{2})-(\d{2})/);
+  const dv=LBL(/(?:^|\n|;)[ \t]*\*?[ \t]*date[ \t]*(?:de[ \t]*(?:la[ \t]*|l['’][ \t]*)?|d['’][ \t]*)?(?:vente|acte|achat|transaction|mutation|inscription)[ \t]*\*?[ \t]*:[ \t]*([^\n;]*)/i),dm=dv.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})|(\d{4})-(\d{2})-(\d{2})/);
   if(dm)out.date=dm[4]?dm[4]+"-"+dm[5]+"-"+dm[6]:(dm[3].length===2?"20"+dm[3]:dm[3])+"-"+dm[2].padStart(2,"0")+"-"+dm[1].padStart(2,"0");
-  if(out.tf||out.vendeur||out.acheteur||/conservation fonci|ancfcc|titre foncier/.test(t)){out.nature="Transaction";out.tx="Vente"}
+  if(!out.date){const d2=src.match(/date[ \t]*(?:de[ \t]*(?:la[ \t]*|l['’][ \t]*)?|d['’][ \t]*)?(?:vente|acte|achat|transaction|mutation)[ \t]*\*?[ \t]*:?[ \t]*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?!\d)/i);
+    if(d2)out.date=d2[3]+"-"+d2[2].padStart(2,"0")+"-"+d2[1].padStart(2,"0")}
+  /* seulement l'année (« *Année de la transaction : 2019 », « Date de la vente : 2020 ») : date mise au 1er janvier, signalée dans les observations */
+  if(!out.date){const ya=(dv.match(/^\s*\*?\s*((?:19|20)\d{2})(?!\d)/)||src.match(/ann[ée]e[ \t]*(?:de[ \t]*(?:la[ \t]*|l['’][ \t]*)?|d['’][ \t]*)?(?:transaction|vente|acquisition|mutation|acte|achat|inscription)[ \t]*\*?[ \t]*[:=]?[ \t]*\*?[ \t]*((?:19|20)\d{2})(?!\d)/i));
+    if(ya){out.date=ya[1]+"-01-01";out.notes.push("Année de la transaction : "+ya[1]+" (date exacte non connue : mise au 01/01/"+ya[1]+").")}}
+  if(out.tf||out.vendeur||out.acheteur||/conservation fonci|ancfcc|titre foncier|(?:ann[ée]e|date) de la transaction/.test(t)){out.nature="Transaction";out.tx="Vente"}
   if(out.ppm)out.notes.unshift("Prix demandé : "+fmt(out.ppm)+" DH/m².");
   if(/vendu/.test(t))out.notes.push("Signalé vendu.");
   return out;
@@ -747,42 +757,19 @@ function applyParsed(p,src,label){
   if(p.nature==="Transaction"){$("#f_nature").value="Transaction";filled.push("transaction");if(!$("#f_source").value){ensureOpt($("#f_source"),"Conservation foncière");$("#f_source").value="Conservation foncière"}}updTrans();
   if(src){const cur=$("#f_notes").value.trim();const add=[...(p.notes||[]),"Note d’origine : "+src.replace(/\s*\n\s*/g," ; ")].join(" ");if(!cur.includes(src.slice(0,40)))$("#f_notes").value=(cur?cur+"\n":"")+add}
   updCalc();if(coordsFrom($("#f_gps").value))temGeocode();
-  $("#qStatus").textContent=filled.length?label+" : "+[...new Set(filled)].join(", ")+". Vérifie la fiche avant d’enregistrer."+(p.flag?" Attention : un montant est à vérifier.":""):"Rien n’a été reconnu dans ce texte. Remplis la fiche à la main ou essaie l’analyse avec Claude.";
+  $("#qStatus").textContent=filled.length?label+" : "+[...new Set(filled)].join(", ")+". Vérifie la fiche avant d’enregistrer."+(p.flag?" Attention : un montant est à vérifier.":""):"Rien n’a été reconnu dans ce texte. Remplis la fiche à la main.";
 }
-$("#qFill").onclick=()=>{const s=$("#qText").value.trim();if(!s){toast("Colle d’abord une note.");return}applyParsed(smartParse(s),s,"Rempli automatiquement")};
-const AI_PROMPT=`Tu aides un constateur immobilier au Maroc à enregistrer un témoin de marché (comparable) à partir d'une note de terrain, d'une observation ou d'une annonce (texte et/ou capture d'écran). La note peut mélanger français, darija et arabe.
-Règles :
-- "mellion", "mlyon", "مليون" = millions de centimes : 56 mellion = 560 000 DH. "1,2 MDH" = 1 200 000 DH.
-- "sarout", "pas-de-porte", "hlaouane", "ساروت" : opération "Pas-de-porte" ; le loyer mensuel éventuel va dans "loyer".
-- "à louer", "loué", "par mois", "كراء" : opération "Location" ; "price" = loyer mensuel ; l'avance ou la caution va dans "avance".
-- Sépare les surfaces : sMain = principale (RDC, habitable, construite), sMezz = mezzanine ou soupente, sCave = cave ou sous-sol, sTerr = terrasse, sLand = terrain. Hectares convertis en m².
-- Si seul un prix au m² est donné, mets-le dans "ppm" et laisse "price" à null.
-- Ne devine rien : null ou "" quand l'information est absente.
-Réponds uniquement avec un objet JSON de cette forme :
-{"tx":"Vente|Location|Pas-de-porte","type":"${TYPES.join("|")}","sMain":null,"sMezz":null,"sCave":null,"sTerr":null,"sLand":null,"price":null,"ppm":null,"avance":null,"loyer":null,"contactName":"","contactTel":"","gps":"lat, lng ou vide","city":"","district":"","address":"","floor":"","rooms":"","state":"${STATES.join("|")} ou vide","standing":"${STANDINGS.join("|")} ou vide","link":"","notes":["remarques utiles en français : titre, négociation, occupation, équipements…"]}`;
-$("#qAI").onclick=async()=>{
-  const s=$("#qText").value.trim();if(!s&&!shot){toast("Colle une note ou joins une capture.");return}
-  if(!sampleCap){toast("L’analyse avec Claude n’est pas disponible ici.");return}
-  const b=$("#qAI");b.disabled=true;$("#qStatus").textContent="Claude lit la note…";
-  try{const opts={modelTier:shot?"default":"quick"};if(shot)opts.images=[shot];
-    const r=await sampleCap.json(AI_PROMPT+"\n\nTexte :\n"+(s||"(voir la capture jointe)"),opts);
-    if(!r||typeof r!=="object")throw {code:"invalid_json"};
-    const num=v=>{const n=typeof v==="number"?v:numIn(v);return n!=null&&n>0?n:null};
-    const gg=coordsFrom(String(r.gps||""));
-    const p={tx:r.tx,type:r.type,sMain:num(r.sMain),sMezz:num(r.sMezz),sCave:num(r.sCave),sTerr:num(r.sTerr),sLand:num(r.sLand),price:num(r.price),ppm:num(r.ppm),avance:num(r.avance),loyer:num(r.loyer),
-      contactName:String(r.contactName||""),contactTel:String(r.contactTel||""),gps:gg?gpsStr(gg):"",city:String(r.city||"")||(gg?guessCity(gg):""),district:String(r.district||""),address:String(r.address||""),
-      floor:String(r.floor||""),rooms:String(r.rooms||""),state:String(r.state||""),standing:String(r.standing||""),link:String(r.link||""),notes:Array.isArray(r.notes)?r.notes.map(String):(r.notes?[String(r.notes)]:[])};
-    if(p.ppm)p.notes.unshift("Prix demandé : "+fmt(p.ppm)+" DH/m².");
-    applyParsed(p,s||"(capture d’annonce)","Rempli par Claude");
-  }catch(e){const c=e?.code;$("#qStatus").textContent=c==="not_granted"?"Analyse refusée : utilise « Remplir la fiche ».":c==="rate_limited"?"Trop de demandes : réessaie dans un moment.":c==="invalid_json"?"Réponse illisible : réessaie ou remplis à la main.":c==="images_unavailable"||c==="image_rejected"?"Cette capture n’a pas pu être lue.":"Analyse impossible pour le moment : utilise « Remplir la fiche »."}
-  b.disabled=false;
-};
-function clearShot(){shot=null;$("#shotRow").hidden=true;$("#shotImg").removeAttribute("src")}
-async function setShot(file){if(!sampleImg){toast("Les captures ne peuvent pas être analysées ici.");return}try{shot=await shrink(file,1800);$("#shotImg").src=URL.createObjectURL(shot);$("#shotRow").hidden=false;$("#qStatus").textContent="Capture jointe : appuie sur « Analyser avec Claude »."}catch(e){toast("Image illisible.")}}
-$("#qShot").onclick=()=>$("#shotInput").click();
-$("#shotInput").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)setShot(f)};
-$("#shotDel").onclick=clearShot;
-$("#qText").addEventListener("paste",e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith("image/"));if(f){e.preventDefault();setShot(f)}});
+$("#qFill").onclick=()=>{const s=$("#qText").value.trim();if(!s){toast("Colle d’abord une note.");return}const NO=/note d['’]origine\s*:\s*/gi,s0=s.replace(NO,"").trim(),o=s.split(NO).pop().trim()||s0;const p=smartParse(s0);if(p.nature==="Transaction"&&!p.type&&LAND_TYPES.includes($("#f_type").value)&&p.sMain!=null&&p.sLand==null&&!/construit|b[âa]ti|couvert|habitable|plancher|utile|\brdc\b|\bsh\b/i.test(s0)){p.sLand=p.sMain;delete p.sMain;if(toNum($("#f_sMain").value)===p.sLand)$("#f_sMain").value=""}applyParsed(p,o,"Rempli automatiquement");const m=qMiss();if(m.length)$("#qStatus").append(" À compléter (en jaune) : "+m.join(", ")+".");setTimeout(qMissUpd,1500);setTimeout(qMissUpd,4000)};
+/* cases importantes laissées vides après « Remplir la fiche » : en jaune jusqu'à ce qu'on les remplisse */
+const QMISS=[["price","prix"],["surf","surface"],["gps","GPS"],["city","ville"],["date","date"],["source","source"],["tf","titre foncier",1],["vendeur","vendeur",1],["acheteur","acheteur",1]];
+function qMissClear(){$$("#form .qmiss").forEach(e=>e.classList.remove("qmiss"))}
+function qMissEl(k){if(k!=="surf")return $("#f_"+k);return LAND_TYPES.includes($("#f_type").value)&&!$("#f_sMain").value.trim()?$("#f_sLand"):$("#f_sMain")}
+function qMissEmpty(k){if(k==="surf")return !$("#f_sMain").value.trim()&&!$("#f_sLand").value.trim();if(k==="price")return !$("#f_price").value.trim()&&!$("#f_ppm").value.trim();const e=$("#f_"+k);return !!e&&!String(e.value||"").trim()}
+function qMiss(){qMissClear();const tr=$("#f_nature").value==="Transaction",out=[];
+  QMISS.forEach(([k,lab,t])=>{if(t&&!tr)return;const e=qMissEl(k);if(e&&qMissEmpty(k)){e.classList.add("qmiss");out.push(lab)}});return out}
+function qMissUpd(){$$("#form .qmiss").forEach(e=>{const k=e.id.replace(/^f_/,"");const kk=/^s(Main|Land)$/.test(k)?"surf":k==="ppm"?"price":k;if(!qMissEmpty(kk))e.classList.remove("qmiss")})}
+$("#form").addEventListener("input",qMissUpd);$("#form").addEventListener("change",qMissUpd);
+function clearShot(){shot=null;qMissClear()}
 
 /* ===================== étude de marché ===================== */
 function isOffer(c){return !c.nature||c.nature==="Offre"||c.nature==="Estimation agence"}
@@ -889,7 +876,7 @@ $("#setSave").onclick=async()=>{const n={};for(const k of ["cm","cc","ct","valid
 function closeMenu(){$("#menu").hidden=true;$("#menuBtn").setAttribute("aria-expanded","false")}
 $("#menuBtn").onclick=e=>{e.stopPropagation();const m=$("#menu");m.hidden=!m.hidden;$("#menuBtn").setAttribute("aria-expanded",String(!m.hidden))};
 document.addEventListener("click",e=>{if(!e.target.closest(".menuwrap"))closeMenu()});
-$("#mPaste").onclick=()=>{closeMenu();openForm()};
+if($("#mPaste"))$("#mPaste").onclick=()=>{closeMenu();openForm()};
 
 /* ===================== export ===================== */
 $("#exportBtn").onclick=async()=>{closeMenu();
@@ -1007,7 +994,7 @@ $("#csvInput").onchange=async e=>{
     const close=g&&ex.some(x=>distM(g,x.g)<=30);if(close)near.push(k);
     const id="av-"+hash(title+"|"+note);
     const notes=["Importé de Google Maps (À visiter).",...P.notes,close?"Proche d’un comparable existant (à vérifier).":"","Note d’origine : "+note.replace(/\s*\n\s*/g," ; ")].filter(Boolean).join(" ");
-    kept.push({g,note,doc:{id,tx:P.tx,type,price,surface,sMain:P.sMain??null,sLand:P.sLand??null,sMezz:P.sMezz??null,sCave:P.sCave??null,loyer:P.loyer??null,avance:P.avance??null,city:g?guessCity(g):"",district:"",address:coordsFrom(title)?"":title,gps:g?gpsStr(g):"",floor:P.floor||"",rooms:P.rooms||"",state:"",source:"",contactName:"",contactTel:P.contactTel||"",link:P.link||"",notes,date:"",status:"À vérifier",nature:"Offre",photos:[],createdAt:Date.now()+k,updatedAt:Date.now()+k}})});
+    kept.push({g,note,doc:{id,tx:P.tx,type,price,surface,sMain:P.sMain??null,sLand:P.sLand??null,sMezz:P.sMezz??null,sCave:P.sCave??null,loyer:P.loyer??null,avance:P.avance??null,city:g?guessCity(g):"",district:"",address:coordsFrom(title)?"":title,gps:g?gpsStr(g):"",floor:P.floor||"",rooms:P.rooms||"",state:"",source:"",contactName:"",contactTel:P.contactTel||"",link:P.link||"",notes,date:P.date||"",tf:P.tf||"",status:"À vérifier",nature:P.nature==="Transaction"?"Transaction":"Offre",photos:[],createdAt:Date.now()+k,updatedAt:Date.now()+k}})});
   const have=new Set(items.map(x=>x.id));pending=kept.map(x=>x.doc).filter(d=>!have.has(d.id)||(dupe.push(1),false));
   const byType={};pending.forEach(x=>byType[x.type]=(byType[x.type]||0)+1);
   showImport(f.name+" : "+rows.length+" lignes lues.",[["À importer",pending.length],["… dont proches d’un comparable existant (prix différent)",near.length],["Déjà dans l’application ou en double (ignorés)",dupe.length],["Sans prix ni surface dans la note (ignorés)",empty.length]],byType,"La note d’origine est conservée dans les observations de chaque fiche.");
@@ -1016,6 +1003,31 @@ $("#csvInput").onchange=async e=>{
 /* ===================== carte satellite (Leaflet) ===================== */
 let map=null,ptsLayer=null,ovLayer=null,mv=null,lastMapR=[],markers=[],meLayer=null;
 const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+/* vt-v53 : clé Esri officielle (ArcGIS Location Platform, gratuite jusqu'à 2 millions de tuiles par mois, limitée au site d'Anass).
+   Anass la colle lui-même dans « Mon compte › Réglages › Clé de la carte (Esri) » (propriétaire seulement) : enregistrée dans
+   Firestore config/map {esriKey} (lisible par les comptes actifs, écrite par le propriétaire), copiée sur l'appareil (localStorage vt_ekey)
+   pour que la carte l'ait dès l'ouverture, même sans réseau. VT_CONFIG.esriKey (config.js) reste possible en secours. Sans clé : les mêmes tuiles qu'avant. Clé refusée (6 tuiles en erreur de suite,
+   avec réseau) : retour tout seul aux tuiles sans clé, pour ne jamais laisser la carte grise. Seule l'imagerie satellite passe par la clé ;
+   les noms (villes, quartiers, rues) restent les mêmes couches qu'avant. */
+const EKEY_CFG=String((window.VT_CONFIG&&VT_CONFIG.esriKey)||"").trim();
+let EKEY=String(LS.get("vt_ekey","")||EKEY_CFG||"").trim();
+const ESRI_IMG_FREE=ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}";
+let esriKeyOk=!!EKEY;
+function esriImgTpl(){return esriKeyOk?"https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token="+encodeURIComponent(EKEY):ESRI_IMG_FREE}
+function esriTile(z,y,x){return esriImgTpl().replace("{z}",z).replace("{y}",y).replace("{x}",x)}
+const esriLayers=[];
+function esriImagery(o){const l=L.tileLayer(esriImgTpl(),{...o,attribution:(o.attribution||"Imagerie © Esri")+" · Powered by Esri"});
+  esriLayers.push(l);let bad=0;
+  l.on("tileload",()=>{bad=0});
+  l.on("tileerror",()=>{if(!esriKeyOk||navigator.onLine===false)return;if(++bad>=6)esriKeyOff()});
+  return l}
+/* nouvelle clé (ou plus de clé) : enregistrée sur l'appareil, couches déjà affichées mises à jour */
+function esriSetKey(k,force){k=String(k||"").trim()||EKEY_CFG;if(k===EKEY&&!force)return;EKEY=k;esriKeyOk=!!k;window.VT_ESRI_FALLBACK=false;
+  if(k&&k!==EKEY_CFG)LS.set("vt_ekey",k);else{try{localStorage.removeItem("vt_ekey")}catch(e){}}
+  esriLayers.forEach(l=>{try{l.setUrl(esriImgTpl())}catch(e){}});if(typeof esriUi==="function")esriUi()}
+function esriKeyOff(){if(!esriKeyOk)return;esriKeyOk=false;window.VT_ESRI_FALLBACK=true;
+  try{console.warn("Valtera : clé Esri refusée, retour aux tuiles sans clé.")}catch(e){}
+  esriLayers.forEach(l=>{try{l.setUrl(ESRI_IMG_FREE)}catch(e){}});if(typeof esriUi==="function")esriUi()}
 function kfmt(v){return v>=1000?(Math.round(v/100)/10).toString().replace(".",",")+"k":Math.round(v)+""}
 /* noms des rues et boulevards seuls : on garde le texte (et son contour clair) des tuiles « transport » d'Esri
    et on efface le tracé coloré des routes */
@@ -1031,7 +1043,7 @@ function initMap(){
   if(map||!window.L)return;
   map=L.map("map",{preferCanvas:true,zoomControl:true}).setView([33.573,-7.59],12);
   const o={maxZoom:20,maxNativeZoom:19};
-  const imagery=()=>L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{...o,zIndex:1,attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"});
+  const imagery=()=>esriImagery({...o,zIndex:1,attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"});
   const sat=imagery();
   /* noms des villes, quartiers, rues et boulevards : texte seul, sans le tracé coloré des routes */
   const names=L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{...o,zIndex:3});
@@ -1094,7 +1106,7 @@ function mapClickPopup(ll){const g=[+ll.lat.toFixed(6),+ll.lng.toFixed(6)],s=gps
     canAdd()?h("button",{class:"btn sm pri",type:"button",text:"Nouveau témoin ici",onclick:()=>{map.closePopup();openForm();$("#f_gps").value=s;$("#f_gps").dispatchEvent(new Event("input"))}}):null,
     h("button",{class:"btn sm",type:"button",text:"Comparables autour",onclick:()=>{map.closePopup();$("#near").value=s;if(!$("#radius").value)$("#radius").value="500";$("#filters").hidden=false;shown=0;mv=null;render()}}),
     canVisites()?h("button",{class:"btn sm",type:"button",text:"Fiche de visite ici",onclick:()=>{map.closePopup();chooseKind({gps:s})}}):null,
-    h("button",{class:"btn sm",type:"button",text:"Copier",onclick:e=>copyText(s,e.target)})));
+    h("button",{class:"btn sm",type:"button",text:"Estimation rapide",onclick:()=>{map.closePopup();openEst(s)}}),h("button",{class:"btn sm",type:"button",text:"Copier",onclick:e=>copyText(s,e.target)})));
   L.popup({maxWidth:300}).setLatLng(ll).setContent(el).openOn(map)}
 function showOnMap(c){const g=gpsOf(c);if(!g){toast("Cette fiche n’a pas de position GPS.");return}
   view="map";LS.set("mc_view",view);mv=true;render();map.setView(g,18);const f=markers.find(x=>x.c.id===c.id);if(f)setTimeout(()=>f.m.openPopup(),250);window.scrollTo({top:0})}
@@ -1112,10 +1124,11 @@ $("#kmlExport").onclick=async()=>{closeMenu();const r=filtered().filter(c=>gpsOf
   await saveFile("valtera_temoins_"+new Date().toISOString().slice(0,10)+".kml",kml)};
 /* ===================== modules ===================== */
 let curMod="temoins";
-const MOD_SOON={dossiers:"Dossiers",ia:"Assistant IA"};
+const MOD_SOON={};
 /* module demandé → module autorisé pour ce compte (sinon le premier module ouvert) */
 /* « km » : ancien onglet Kilométrage, devenu une application à part (14/12/2026) → module par défaut */
-function modOk(m){if(m==="km")m="temoins";if(MOD_SOON[m])return m;if(!ME.role)return m==="admin"?"temoins":m;
+/* « dossiers », « ia » : onglets « bientôt » retirés le 25/12/2026 (conseil, choix d’Anass) */
+function modOk(m){if(m==="km"||m==="dossiers"||m==="ia")m="temoins";if(MOD_SOON[m])return m;if(!ME.role)return m==="admin"?"temoins":m;
   if(m==="admin"&&!isOwner())return firstMod();
   if(m==="carte"&&!canMap())return canTem()?"temoins":firstMod();
   if(m==="temoins"&&!canTem())return canMap()?"carte":firstMod();
@@ -1124,7 +1137,7 @@ function modOk(m){if(m==="km")m="temoins";if(MOD_SOON[m])return m;if(!ME.role)re
 function showMod(m){
   m=modOk(m);
   if(m==="carte"){m="temoins";if(view!=="map"){view="map";LS.set("mc_view",view);shown=0;mv=null}}
-  else if(m==="temoins"&&curMod==="temoins"&&view==="map"&&isPhone()){view="list";LS.set("mc_view",view);shown=0}
+  else if(m==="temoins"&&view==="map"&&canTem()){view="list";LS.set("mc_view",view);shown=0}
   if(MOD_SOON[m]){toast("« "+MOD_SOON[m]+" » arrive dans une prochaine version de Valtera.");return}
   curMod=m;syncTabs();if(m==="temoins"&&loaded)render();
   $("#temoinsView").hidden=m!=="temoins";$("#adminView").hidden=m!=="admin";$("#visitesView").hidden=m!=="visites";$("#noneView").hidden=m!=="none";
@@ -1166,7 +1179,7 @@ function personName(uid){if(uid===ME.uid)return "Moi";const u=USERS[uid];return 
 /* ---------- demandes d'accès et notifications ---------- */
 let reqSeen=+(LS.get("vt_req_seen",0)||0);
 const pendingReqs=()=>Object.values(REQS).filter(r=>r.status==="pending"&&!USERS[r.uid]).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-function onReqs(){const p=pendingReqs();setNb("#nbAdm",p.length);
+function onReqs(){const p=pendingReqs();setNb("#nbAdm",p.length);{const e=$("#nbAdm2");if(e){e.hidden=!p.length;e.textContent=p.length?String(p.length):""}const d=$("#nbAcc");if(d)d.hidden=!p.length}
   const fresh=p.filter(r=>(r.createdAt||0)>reqSeen);
   if(fresh.length){reqSeen=Math.max(...fresh.map(r=>r.createdAt||0));LS.set("vt_req_seen",reqSeen);fresh.forEach(sysNotify);
     toast(fresh.length>1?fresh.length+" nouvelles demandes d’accès à Valtera.":"Nouvelle demande d’accès : "+(fresh[0].name||fresh[0].email)+".")}
@@ -1555,7 +1568,7 @@ $("#visDel").onclick=async()=>{if(!visEditing||!isOwner())return;
   if(!visDelArmed){visDelArmed=true;$("#visDel").classList.add("arm");$("#visDel").textContent="Confirmer la suppression";return}
   /* plus de brouillon automatique pour cette fiche : on attend une écriture en cours (sinon elle la recréerait) */
   const bj=visBaseJ,id=visEditing.id;clearTimeout(visAutoT);clearTimeout(visLocalT);visBaseJ=visJ(readVisite());visAutoN=0;await visChain;
-  try{const b=fdb.batch();b.delete(visCol().doc(visEditing.id));if(nPlansOf(visEditing)||PLANS[visEditing.id])b.delete(plCol().doc(visEditing.id));(visEditing.photos||[]).forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());visLocalDrop(id);$("#visDlg").close();toast("Fiche supprimée")}
+  try{const b=fdb.batch();b.delete(visCol().doc(visEditing.id));if(nPlansOf(visEditing)||PLANS[visEditing.id])b.delete(plCol().doc(visEditing.id));[...(visEditing.photos||[]),...(visEditing.ckPh||[])].forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());visLocalDrop(id);$("#visDlg").close();toast("Fiche supprimée")}
   catch(e){visBaseJ=bj;$("#visNote").textContent=errMsg(e)}};
 function chooseKind(preset){$("#kindDlg").showModal();$("#kindDlg").dataset.preset=JSON.stringify(preset||{})}
 $$("#kindDlg .kindopt").forEach(b=>b.onclick=()=>{let p={};try{p=JSON.parse($("#kindDlg").dataset.preset||"{}")}catch(e){}$("#kindDlg").close();openVisite(null,{...p,kind:b.dataset.kind});if(p.gps)autoPlace()});
@@ -2064,7 +2077,7 @@ function pickOnMap(init){return new Promise(res=>{
   if(!window.L){toast("Carte indisponible : vérifie la connexion internet.");res(null);return}
   pickRes=res;$("#pickGo").value="";$("#pickDlg").showModal();
   if(!pickMap){pickMap=L.map("pickMap",{preferCanvas:true,zoomControl:true});const o={maxZoom:20,maxNativeZoom:19};
-    L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{...o,zIndex:1,attribution:"Imagerie © Esri, Maxar"}).addTo(pickMap);
+    esriImagery({...o,zIndex:1,attribution:"Imagerie © Esri, Maxar"}).addTo(pickMap);
     L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{...o,zIndex:3}).addTo(pickMap);streetLabels().addTo(pickMap);
     L.control.scale({imperial:false}).addTo(pickMap);pickPts=L.layerGroup().addTo(pickMap);pickMap.on("move",updPick)}
   pickPts.clearLayers();items.forEach(c=>{const g=gpsOf(c);if(g)L.circleMarker(g,{radius:5,color:"#ffffff",weight:1,fillColor:TCOL[c.type]||"#888888",fillOpacity:.9,interactive:false}).addTo(pickPts)});
@@ -2082,6 +2095,184 @@ $("#pickGo").addEventListener("paste",()=>setTimeout(()=>{const g=coordsFrom($("
 /* bouton « Sur la carte » de la fiche témoin */
 $("#gpsPick").onclick=async()=>{const g=await pickOnMap($("#f_gps").value);if(g){$("#f_gps").value=gpsStr(g);$("#f_gps").dispatchEvent(new Event("input"));toast("Point enregistré");temGeocode()}};
 async function visPickMap(){const g=await pickOnMap($("#v_gps").value);if(g){$("#v_gps").value=gpsStr(g);autoPlace();toast("Point enregistré")}}
+/* ---------- photos gardées sur l'appareil jusqu'à la confirmation du serveur (vt-v52, conseil du 25/12/2026, choix d'Anass) ----------
+   Avant : une photo prise sans réseau n'existait que dans la file d'écritures du navigateur (comme la fiche perdue du 23/12).
+   Maintenant : chaque photo (grande + vignette) est d'abord copiée dans IndexedDB (base « vt_photos »), puis envoyée ;
+   la copie est effacée seulement quand le serveur confirme. Au démarrage et au retour du réseau, chaque copie restante
+   est comparée au serveur (lecture serveur) et renvoyée si elle n'y est pas. Les vignettes restent visibles hors ligne
+   après une actualisation (IMG rempli depuis les copies). */
+const PHDB={db:null,open(){if(this.db)return this.db;this.db=new Promise((res,rej)=>{let r;try{r=indexedDB.open("vt_photos",1)}catch(e){rej(e);return}
+  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("ph"))d.createObjectStore("ph",{keyPath:"id"})};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});this.db.catch(()=>{this.db=null});return this.db},
+  async tx(mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction("ph",mode),s=t.objectStore("ph");let out;
+    const q=fn(s);if(q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
+  put(o){return this.tx("readwrite",s=>s.put(o))},del(id){return this.tx("readwrite",s=>s.delete(id))},all(){return this.tx("readonly",s=>s.getAll())}};
+let PH_PEND=0,phBusy=false;
+async function phCount(){try{const L=await PHDB.all();PH_PEND=(L||[]).filter(x=>x.uid===ME.uid).length}catch(e){PH_PEND=0}phPendUi();return PH_PEND}
+function phPendUi(){const L=$("#visList");if(!L)return;let b=$("#phPend");
+  if(!b){b=h("div",{id:"phPend",role:"status",style:"display:none;margin:6px 0 10px;padding:10px 12px;border-radius:12px;background:#fff7e6;border:1px solid #f59e0b;color:#7c2d12;font-size:14px;line-height:1.35"});L.before(b)}
+  const n=Math.ceil(PH_PEND/2);
+  if(PH_PEND){b.style.display="block";b.textContent="📷 "+n+(n>1?" photos gardées":" photo gardée")+" sur cet appareil, pas encore "+(n>1?"envoyées":"envoyée")+" : "+(navigator.onLine?"envoi en cours… garde Valtera ouvert.":"elles partiront au retour du réseau, rien n’est perdu.")}
+  else b.style.display="none"}
+/* envoi d'une photo : copie sur l'appareil d'abord, effacée à la confirmation du serveur */
+store.uploadPhoto=async function(blob,temoin){const data=await blobData(blob);if(data.length>990000)throw {code:"too-big"};
+  const ref=phCol().doc(),o={id:ref.id,uid:ME.uid,data,temoin:temoin||"",createdAt:Date.now()};IMG[ref.id]=data;
+  let kept=false;try{await PHDB.put(o);kept=true}catch(e){}
+  const p=ref.set({data,createdBy:ME.uid,temoin:o.temoin,createdAt:o.createdAt});
+  if(kept){p.then(()=>PHDB.del(ref.id)).then(phCount).catch(()=>{});phCount()}
+  await commitSoft(p);return ref.id};
+/* renvoi des copies restantes (au démarrage, au retour du réseau) */
+async function phRestore(){if(phBusy||!ME.uid||!fdb)return;let L=[];try{L=(await PHDB.all()||[]).filter(x=>x.uid===ME.uid)}catch(e){return}
+  L.forEach(x=>{if(!IMG[x.id])IMG[x.id]=x.data});if(L.length)setTimeout(hydrateAll,50);phCount();
+  if(!L.length||!navigator.onLine)return;phBusy=true;let n=0;
+  try{for(const x of L){let s;try{s=await phCol().doc(x.id).get({source:"server"})}catch(e){break}
+      if(s.exists){await PHDB.del(x.id).catch(()=>{});continue}
+      try{await phCol().doc(x.id).set({data:x.data,createdBy:ME.uid,temoin:x.temoin||"",createdAt:x.createdAt||Date.now()});await PHDB.del(x.id);n++}catch(e){}}}
+  finally{phBusy=false;phCount()}
+  if(n>1)toast(Math.ceil(n/2)+" photos gardées sur cet appareil ont été envoyées au serveur.")}
+window.addEventListener("online",()=>setTimeout(phRestore,2000));window.addEventListener("offline",phPendUi);
+{const _l=listen;listen=function(){const r=_l.apply(this,arguments);setTimeout(phRestore,900);return r}}
+/* une photo de fiche peut être prise sans réseau (elle était déjà acceptée par la file, maintenant elle est aussi copiée) */
+/* ---------- sauvegarde automatique sur Google Drive (vt-v52, conseil du 25/12/2026, choix d'Anass) ----------
+   Propriétaire seulement. Une fois par semaine, toute la base (témoins + téléphones, fiches, croquis, études, réglages,
+   comptes, Kilométrage) part dans un fichier .json du dossier « Valtera - sauvegardes » de SON Google Drive (compte de connexion
+   à Valtera, Gmail personnel ; accès « drive.file » : Valtera ne voit que les fichiers qu'il a créés lui-même).
+   Photos : seulement les nouvelles, dans des fichiers « photos » à part (≤ 4 Mo chacun) ; le fichier principal garde l'index
+   photo → fichier. Rien n'est jamais effacé du Drive. Un site ne peut pas écrire dans Drive sans l'accord de Google à
+   chaque heure : si l'accès n'est plus valable, un bandeau propose « Sauvegarder maintenant » (un seul geste).
+   Restauration : remet sur le serveur SEULEMENT les documents qui n'y sont plus (jamais d'écrasement) ;
+   « Vérifier » télécharge la dernière sauvegarde et la compare à la base sans rien écrire. */
+const BK_COLS=["temoins","temoins_priv","visites","visites_plans","etudes","config","counters","users","requests","signatures","km_trajets","km_pleins","km_carte","km_config"];
+const BK_FOLDER="Valtera - sauvegardes",BK_EVERY=7*864e5,BK_API="https://www.googleapis.com/drive/v3",BK_UP="https://www.googleapis.com/upload/drive/v3";
+const BK={busy:false,last:null,tok:null};
+function bkPack(v){if(v==null||typeof v!=="object")return v;if(typeof v.toMillis==="function")return {__ts:v.toMillis()};
+  if(Array.isArray(v))return v.map(bkPack);const o={};for(const k in v)o[k]=bkPack(v[k]);return o}
+function bkUnpack(v){if(v==null||typeof v!=="object")return v;if(Array.isArray(v))return v.map(bkUnpack);
+  if(Object.keys(v).length===1&&typeof v.__ts==="number")return firebase.firestore.Timestamp.fromDate(new Date(v.__ts));
+  const o={};for(const k in v)o[k]=bkUnpack(v[k]);return o}
+const bkDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+/* ----- accès Drive (jeton d'une heure, demandé à Google par la connexion Google de Valtera) ----- */
+function bkTokOk(){try{const t=BK.tok||JSON.parse(sessionStorage.getItem("vt_dtok")||"null");if(t&&t.exp>Date.now()+60000&&t.uid===ME.uid){BK.tok=t;return t.v}}catch(e){}return null}
+function bkTokSet(v){BK.tok={v,exp:Date.now()+55*60000,uid:ME.uid};try{sessionStorage.setItem("vt_dtok",JSON.stringify(BK.tok))}catch(e){}}
+function bkApp(){let a=(firebase.apps||[]).find(x=>x.name==="vtdrive");if(!a){a=firebase.initializeApp(VT_CONFIG.firebase,"vtdrive");try{a.auth().setPersistence(firebase.auth.Auth.Persistence.NONE)}catch(e){}}return a}
+/* même méthode que « Agenda » : 2e connexion Google à part (non gardée), seulement pour obtenir le jeton Drive ; la connexion de Valtera ne change pas */
+async function bkAuth(){const ok=bkTokOk();if(ok)return ok;const app=bkApp(),p=new firebase.auth.GoogleAuthProvider();p.addScope("https://www.googleapis.com/auth/drive.file");
+  p.setCustomParameters(ME.email?{login_hint:ME.email}:{prompt:"select_account"});
+  const r=await app.auth().signInWithPopup(p);const same=r&&r.user&&auth.currentUser&&r.user.uid===auth.currentUser.uid;
+  try{await app.auth().signOut()}catch(e){}
+  if(!same)throw {code:"bk-mismatch"};const t=r.credential&&r.credential.accessToken;if(!t)throw {code:"bk-notoken"};bkTokSet(t);return t}
+async function bkFetch(url,o={}){const t=bkTokOk();if(!t)throw {code:"bk-auth"};
+  const r=await fetch(url,{...o,headers:{...(o.headers||{}),Authorization:"Bearer "+t}});
+  if(r.status===401){BK.tok=null;try{sessionStorage.removeItem("vt_dtok")}catch(e){}throw {code:"bk-auth"}}
+  if(r.status===403){let m="";try{m=(await r.json()).error.message||""}catch(e){}throw {code:/not been used|disabled/i.test(m)?"bk-api":"bk-403",m}}
+  if(!r.ok)throw {code:"bk-http",status:r.status};return r}
+async function bkFolder(){let id=LS.get("vt_bkfold",null);
+  const q=encodeURIComponent("name='"+BK_FOLDER+"' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  if(id){try{const r=await bkFetch(BK_API+"/files/"+id+"?fields=id,trashed");const j=await r.json();if(!j.trashed)return id}catch(e){if(e.code==="bk-auth"||e.code==="bk-api")throw e}}
+  const j=await (await bkFetch(BK_API+"/files?q="+q+"&fields=files(id)&spaces=drive")).json();
+  if(j.files&&j.files.length)id=j.files[0].id;
+  else id=(await (await bkFetch(BK_API+"/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:BK_FOLDER,mimeType:"application/vnd.google-apps.folder"})})).json()).id;
+  LS.set("vt_bkfold",id);return id}
+async function bkUpload(name,folder,kind,text){const meta={name,parents:[folder],mimeType:"application/json",appProperties:{vt:kind}};
+  if(text.length<4.5e6){const bd="vtbk"+Math.random().toString(36).slice(2);
+    const body="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+text+"\r\n--"+bd+"--";
+    return (await (await bkFetch(BK_UP+"/files?uploadType=multipart&fields=id,size",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body})).json())}
+  const r=await bkFetch(BK_UP+"/files?uploadType=resumable",{method:"POST",headers:{"Content-Type":"application/json; charset=UTF-8"},body:JSON.stringify(meta)});
+  const loc=r.headers.get("Location");if(!loc)throw {code:"bk-http"};
+  return (await (await bkFetch(loc,{method:"PUT",headers:{"Content-Type":"application/json"},body:text})).json())}
+async function bkList(folder,kind){const q=encodeURIComponent("'"+folder+"' in parents and trashed=false and appProperties has { key='vt' and value='"+kind+"' }");
+  const j=await (await bkFetch(BK_API+"/files?q="+q+"&orderBy=createdTime desc&pageSize=50&fields=files(id,name,createdTime,size)")).json();return j.files||[]}
+const bkGet=async id=>(await bkFetch(BK_API+"/files/"+id+"?alt=media")).json();
+/* ----- lecture de la base (sur le serveur) ----- */
+async function bkReadAll(){const out={};for(const c of BK_COLS){const s=await fdb.collection(c).get({source:"server"});const m={};s.docs.forEach(d=>m[d.id]=bkPack(d.data()));out[c]=m}return out}
+/* ----- sauvegarde ----- */
+async function bkRun(manual){if(BK.busy||!isOwner()||!fdb)return;if(!navigator.onLine){if(manual)toast("Pas de réseau : la sauvegarde partira avec internet.");return}
+  BK.busy=true;bkUi("Sauvegarde sur Google Drive…");
+  try{if(!bkTokOk()){if(!manual){bkBar(true);return}await bkAuth()}
+    const folder=await bkFolder();const now=Date.now();
+    let prev=null;try{const L=await bkList(folder,"main");if(L.length)prev=await bkGet(L[0].id)}catch(e){if(e.code==="bk-auth"||e.code==="bk-api")throw e}
+    const db=await bkReadAll();
+    const phIdx={...((prev&&prev.phIdx)||{})},from=Math.max(0,((prev&&prev.phMax)||0)-14*864e5);let phMax=(prev&&prev.phMax)||0;
+    const ps=await (from?phCol().where("createdAt",">",from):phCol()).get({source:"server"});
+    let chunk={},size=0,nNew=0;const flush=async()=>{if(!size)return;const ids=Object.keys(chunk);
+      const f=await bkUpload("valtera-photos-"+bkDay(now)+"-"+Math.random().toString(36).slice(2,6)+".json",folder,"ph",JSON.stringify({app:"Valtera",kind:"photos",date:new Date(now).toISOString(),photos:chunk}));
+      ids.forEach(i=>phIdx[i]=f.id);chunk={};size=0};
+    for(const d of ps.docs){const x=d.data();phMax=Math.max(phMax,+x.createdAt||0);if(phIdx[d.id])continue;
+      const j=JSON.stringify(bkPack(x));if(size+j.length>4e6)await flush();chunk[d.id]=bkPack(x);size+=j.length;nNew++}
+    await flush();
+    const counts={};BK_COLS.forEach(c=>counts[c]=Object.keys(db[c]).length);counts.photos=Object.keys(phIdx).length;
+    const main={app:"Valtera",kind:"main",version:1,date:new Date(now).toISOString(),by:ME.uid,counts,db,phIdx,phMax};
+    const f=await bkUpload("valtera-"+bkDay(now)+".json",folder,"main",JSON.stringify(main));
+    BK.last={at:now,counts,size:+f.size||0,nNew};await fdb.doc("config/backup").set({at:now,counts,nNew,file:f.id||""}).catch(()=>{});
+    LS.set("vt_bklast",now);bkBar(false);toast("Sauvegarde envoyée sur ton Google Drive ("+BK_FOLDER+") : "+bkN(counts.temoins,"témoin")+", "+bkN(counts.visites,"fiche")+", "+(nNew?bkN(nNew,"photo")+" "+(nNew>1?"nouvelles":"nouvelle"):"aucune photo nouvelle")+".");
+    return main}
+  catch(e){const m=bkErr(e);if(e.code==="bk-auth")bkBar(true);if(manual||e.code!=="bk-auth")toast(m);bkUi(m);return null}
+  finally{BK.busy=false;bkUi()}}
+function bkErr(e){const c=e&&e.code||"";
+  return c==="bk-api"?"Google Drive n’est pas encore activé pour Valtera : active « Google Drive API » dans la console Google Cloud du projet, puis réessaie.":
+    c==="bk-mismatch"?"Choisis le même compte Google que celui de Valtera pour la sauvegarde.":
+    c==="bk-auth"||c==="bk-notoken"?"Accès à Google Drive à redonner : appuie sur « Sauvegarder maintenant ».":
+    c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request"?"Fenêtre Google fermée : la sauvegarde n’est pas partie.":
+    c==="auth/popup-blocked"?"Autorise les fenêtres pop-up pour ce site, puis réessaie.":
+    errMsg(e,"La sauvegarde sur Google Drive n’a pas pu se faire. Réessaie avec internet.")}
+/* ----- vérifier / restaurer ----- */
+async function bkLoadLatest(){if(!bkTokOk())await bkAuth();const folder=await bkFolder();const L=await bkList(folder,"main");if(!L.length)throw {code:"bk-none"};
+  const main=await bkGet(L[0].id);main._file=L[0];return main}
+async function bkPhotosOf(main){const files=[...new Set(Object.values(main.phIdx||{}))],out={};for(const id of files){const j=await bkGet(id);Object.assign(out,j.photos||{})}return out}
+/* compare la sauvegarde à la base : rien n'est écrit */
+async function bkCheck(main,withPhotos){const cur=await bkReadAll();const rep={missing:{},present:{},photosOk:0,photosMissing:0};
+  BK_COLS.forEach(c=>{const b=Object.keys((main.db||{})[c]||{});rep.missing[c]=b.filter(id=>!(id in cur[c])).length;rep.present[c]=b.length-rep.missing[c]});
+  if(withPhotos){const ph=await bkPhotosOf(main);rep.photosOk=Object.keys(ph).length;rep.photosMissing=Object.keys(main.phIdx||{}).length-rep.photosOk}
+  return rep}
+/* remet seulement ce qui manque sur le serveur (jamais d'écrasement) ; renvoie les comptes */
+async function bkRestore(main,onProg){if(!isOwner())throw {code:"permission-denied"};const cur=await bkReadAll();const r={done:0,kept:0,refused:0,photos:0};
+  const todo=[];BK_COLS.forEach(c=>Object.entries((main.db||{})[c]||{}).forEach(([id,d])=>{if(id in cur[c])r.kept++;else todo.push([c,id,d])}));
+  const phIds=Object.keys(main.phIdx||{});let phMiss=[];
+  for(let i=0;i<phIds.length;i+=10){const ch=phIds.slice(i,i+10);const s=await Promise.all(ch.map(id=>phCol().doc(id).get({source:"server"}).then(x=>x.exists?null:id).catch(()=>null)));phMiss.push(...s.filter(Boolean))}
+  if(phMiss.length){const ph=await bkPhotosOf({phIdx:Object.fromEntries(phMiss.map(i=>[i,main.phIdx[i]]))});phMiss.forEach(id=>{if(ph[id])todo.push(["photos",id,ph[id]])})}
+  let n=0;for(const [c,id,d] of todo){try{await fdb.collection(c).doc(id).set(bkUnpack(d));if(c==="photos")r.photos++;else r.done++}catch(e){r.refused++}n++;onProg&&onProg(n,todo.length)}
+  return r}
+/* ----- écrans ----- */
+function bkBar(show){let b=$("#bkBar");
+  if(!b){b=h("div",{class:"reqbar gut",id:"bkBar",hidden:true},h("div",{class:"in"},h("span",{id:"bkBarTxt"}),h("button",{class:"btn sm pri",type:"button",id:"bkBarGo",text:"Sauvegarder maintenant",onclick:()=>bkRun(true)})));
+    const a=$("#authBar");if(a)a.after(b);else document.body.prepend(b)}
+  const last=LS.get("vt_bklast",0);$("#bkBarTxt").textContent=last?"Sauvegarde de la semaine sur ton Google Drive (dernière le "+dateFr(last)+").":"Sauvegarde automatique : relie ton Google Drive une fois pour garder une copie de toute ta base chaque semaine.";
+  b.hidden=!show}
+function bkUi(msg){const s=$("#bkStat");if(!s)return;const last=LS.get("vt_bklast",0),c=BK.last&&BK.last.counts;
+  s.textContent=msg||(BK.busy?"Sauvegarde en cours…":last?"Dernière sauvegarde : "+dateFr(last)+" à "+new Date(last).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+(c?" · "+bkN(c.temoins,"témoin")+", "+bkN(c.visites,"fiche")+", "+bkN(c.photos,"photo"):""):"Aucune sauvegarde sur Google Drive pour l’instant.");
+  ["bkNow","bkCheck","bkRest"].forEach(i=>{const e=$("#"+i);if(e)e.disabled=BK.busy})}
+function bkDlg(){let d=$("#bkDlg");if(d)return d;
+  d=h("dialog",{id:"bkDlg"},h("div",{class:"dh"},h("div",null,h("h2",{text:"Sauvegarde Google Drive"}),h("div",{class:"meta",text:"Chaque semaine, toute ta base (témoins, téléphones, fiches, croquis, photos, études, réglages, Kilométrage) est copiée dans le dossier « "+BK_FOLDER+" » de ton Google Drive, avec le compte Google de Valtera. Rien n’est jamais effacé du Drive."})),
+      h("button",{class:"btn",type:"button",text:"Fermer",onclick:()=>d.close()})),
+    h("div",{class:"db"},h("p",{id:"bkStat",class:"note",role:"status"}),
+      h("div",{style:"display:flex;flex-wrap:wrap;gap:8px;margin:10px 0"},
+        h("button",{class:"btn pri",type:"button",id:"bkNow",text:"Sauvegarder maintenant",onclick:()=>bkRun(true)}),
+        h("button",{class:"btn",type:"button",id:"bkCheck",text:"Vérifier la dernière sauvegarde",onclick:bkDoCheck}),
+        h("button",{class:"btn",type:"button",id:"bkRest",text:"Restaurer ce qui manque",onclick:bkDoRestore})),
+      h("p",{id:"bkRep",class:"note",role:"status"}),
+      h("p",{class:"meta",text:"« Vérifier » lit toute la dernière sauvegarde et la compare à ta base sans rien changer. « Restaurer » remet seulement ce qui n’est plus dans Valtera ; rien de ce qui existe n’est remplacé."})));
+  document.body.append(d);return d}
+const BK_LAB={temoins:"témoin",temoins_priv:"téléphone / contact",visites:"fiche",visites_plans:"croquis",etudes:"étude",config:"réglage",counters:"compteur",users:"compte",requests:"demande",signatures:"signature",km_trajets:"trajet",km_pleins:"plein",km_carte:"mouvement de carte",km_config:"réglage Kilométrage"};
+const BK_PL={"téléphone / contact":"téléphones / contacts","mouvement de carte":"mouvements de carte","réglage Kilométrage":"réglages Kilométrage"};
+const bkN=(n,w)=>n+" "+(n>1?(BK_PL[w]||(/[sx]$/.test(w)?w:w+"s")):w);
+const bkSum=o=>Object.entries(o).filter(([,n])=>n).map(([c,n])=>bkN(n,BK_LAB[c]||c)).join(", ")||"rien";
+async function bkDoCheck(){const R=$("#bkRep");R.textContent="Lecture de la dernière sauvegarde…";
+  try{const m=await bkLoadLatest();if(!m)return;const r=await bkCheck(m,true);
+    const miss=Object.values(r.missing).reduce((a,b)=>a+b,0);
+    R.textContent="Sauvegarde du "+dateFr(Date.parse(m.date))+" lue en entier : "+bkSum(r.present)+" déjà dans la base"+(miss?" ; "+miss+" document"+(miss>1?"s":"")+" de la sauvegarde ne sont plus dans la base ("+bkSum(r.missing)+")":"")+" ; photos lisibles : "+r.photosOk+(r.photosMissing?" (illisibles : "+r.photosMissing+")":"")+". Rien n’a été modifié."}
+  catch(e){R.textContent=e.code==="bk-none"?"Aucune sauvegarde dans ton Google Drive pour l’instant.":bkErr(e)}}
+async function bkDoRestore(){const R=$("#bkRep");
+  if(!confirm("Remettre dans Valtera ce qui manque par rapport à la dernière sauvegarde ? Rien de ce qui existe ne sera remplacé."))return;
+  R.textContent="Lecture de la dernière sauvegarde…";
+  try{const m=await bkLoadLatest();if(!m)return;const r=await bkRestore(m,(n,t)=>R.textContent="Restauration : "+n+" / "+t+"…");
+    R.textContent="Restauration terminée : "+r.done+" document"+(r.done>1?"s":"")+" et "+r.photos+" photo"+(r.photos>1?"s":"")+" remis, "+r.kept+" déjà présents (non touchés)"+(r.refused?", "+r.refused+" refusés par le serveur":"")+"."}
+  catch(e){R.textContent=e.code==="bk-none"?"Aucune sauvegarde dans ton Google Drive pour l’instant.":bkErr(e)}}
+function bkOpen(){closeMenu&&closeMenu();if(!isOwner())return;const d=bkDlg();bkUi();$("#bkRep").textContent="";d.showModal()}
+/* au démarrage du propriétaire : sauvegarde si la dernière a plus d'une semaine */
+async function bkAuto(){if(!isOwner()||!navigator.onLine)return;
+  let last=LS.get("vt_bklast",0);try{const s=await fdb.doc("config/backup").get();if(s.exists){last=Math.max(last,+s.data().at||0);LS.set("vt_bklast",last)}}catch(e){}
+  if(Date.now()-last<BK_EVERY)return;if(bkTokOk())bkRun(false);else bkBar(true)}
+{const _l=listen;listen=function(){const r=_l.apply(this,arguments);setTimeout(bkAuto,4000);return r}}
 /* ===================== fichiers, photos, GPS ===================== */
 async function saveFile(name,data){
   const type=name.endsWith(".csv")?"text/csv;charset=utf-8":name.endsWith(".json")?"application/json":name.endsWith(".kml")?"application/vnd.google-earth.kml+xml":"text/html;charset=utf-8";
@@ -2223,7 +2414,7 @@ function watchMe(u,d0){if(meUnsub){try{meUnsub()}catch(e){}meUnsub=null}if(isOwn
     applyRoleUi();listen();updateAcct();toast("Ton accès a été mis à jour par l’administrateur.")},()=>{})}
 async function boot(){
   buildStatic();applyRoleUi();render();window.__vtBooted=true;
-  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").then(swWatch).catch(()=>{});
   if(!initFirebase()){showGate("config");return}
   await enablePersist();
   showGate("wait","Ouverture de Valtera…");
@@ -2248,10 +2439,11 @@ function ic(name,size){const s=document.createElement("span");s.className="ic";c
 function satThumb(g){const z=18,n=2**z,x=(g[1]+180)/360*n,la=g[0]*Math.PI/180,y=(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n;
   const tx=Math.floor(x),ty=Math.floor(y),x0=x-tx<.5?tx-1:tx,y0=y-ty<.5?ty-1:ty;
   const m=h("div",{class:"satm",style:"left:calc(50% - "+((x-x0)*256).toFixed(1)+"px);top:calc(50% - "+((y-y0)*256).toFixed(1)+"px)"});
-  for(let j=0;j<2;j++)for(let i=0;i<2;i++)m.append(h("img",{src:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+z+"/"+(y0+j)+"/"+(x0+i),alt:"",loading:"lazy",decoding:"async",draggable:"false",style:"left:"+(i*256)+"px;top:"+(j*256)+"px",onerror:function(){this.style.visibility="hidden"}}));
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++)m.append(h("img",{src:esriTile(z,y0+j,x0+i),alt:"",loading:"lazy",decoding:"async",draggable:"false",style:"left:"+(i*256)+"px;top:"+(j*256)+"px",onerror:function(){if(/[?&]token=/.test(this.src)&&!this.dataset.fb){this.dataset.fb="1";this.src=this.src.replace(/^.*?\/rest\/services\//i,ESRI).replace(/\?token=.*$/,"")}else this.style.visibility="hidden"}}));
   return h("div",{class:"sat"},m,h("i",{class:"satpin"}),h("span",{class:"src",text:"Satellite"}))}
 function isPhone(){return window.matchMedia("(max-width:759px)").matches}
-function syncTabs(){const t=curMod==="temoins"&&view==="map"&&isPhone()?"carte":curMod;$$("#mods button[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===t))}
+function syncTabs(){const t=curMod==="temoins"&&view==="map"?"carte":curMod;{const v=$("#views");if(v)v.hidden=curMod==="temoins"&&view==="map"}$$("#mods button[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===t));secColor(t)}
+function secColor(t){const r=document.documentElement,s={temoins:1,carte:1,visites:1,admin:1}[t]?t:"temoins";if(r.dataset.sec===s)return;r.dataset.sec=s;requestAnimationFrame(()=>{try{const c=getComputedStyle(r).getPropertyValue("--navy").trim(),m=document.querySelector('meta[name="theme-color"]');if(c&&m)m.setAttribute("content",c)}catch(e){}})}
 function setNb(sel,n){const e=$(sel);if(!e)return;e.hidden=!n;e.textContent=n>999?(Math.round(n/100)/10).toString().replace(".",",")+" k":String(n)}
 function setUser(){const nm=(ME&&(ME.name||ME.email))||"";const u=$("#uName"),a=$("#uAv");if(!u||!a)return;u.textContent=nm||"Mon compte";
   a.textContent=(nm.split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"·").toUpperCase()}
@@ -3050,3 +3242,203 @@ function priceSmart(k,raw){const r=priceIn(raw);if(!r)return false;const ret=ret
   if(ret)$("#f_"+other).value=plain(Math.round(to==="price"?r.v/ret:r.v*ret));else if(to!==k)$("#f_"+k).value="";
   const what=r.mois?(to==="ppm"?"loyer au m² par mois":"loyer mensuel")+" → Location":(to==="ppm"?"prix au m²":"prix total")+(newTx==="Vente"?" → Vente":"");
   toast("« "+raw.trim()+" » : "+what+(r.note?" · "+r.note:""));updCalc();return true}
+
+/* ---------- menu du compte en groupes (vt-v52) ---------- */
+{const upd=()=>{const own=typeof isOwner==="function"&&isOwner();const d=$("#mDrive");if(d)d.hidden=!own;
+  $$("#menu details.mgrp").forEach(g=>{g.hidden=![...g.querySelectorAll(".mgb > button")].some(b=>!b.hidden)})};
+ $("#menuBtn").addEventListener("click",upd,true);$("#mDrive").onclick=()=>{closeMenu();bkOpen()};upd()}
+
+/* ---------- formulaire du témoin et filtres repliés (vt-v52) ---------- */
+/* champs gardés en vue : opération, type, nature, date, transaction (titre foncier…), surface principale, terrain, prix, prix au m²,
+   avance / loyer (location), ville, quartier, GPS, téléphone, code externe, observations, photos */
+const FOLD_TEM=[["Bien",["f_status"]],["Surfaces",["f_sMezz","f_sCave","f_sTerr"]],
+  ["Localisation",["f_commune","f_province","f_region","f_cp","f_address","f_floor"]],
+  ["Description",["f_rooms","f_state","f_standing","f_age"]],
+  ["Caractéristiques",["f_bati","f_niveaux","f_facades","f_vue","f_orient","f_envCom","f_envUrb","f_ascenseur","f_parking"]],
+  ["Source",["f_source","f_contactName","f_link","f_dossier"]]];
+const FOLD_FIL=["fStatus","fNature","fDistrict","fUmin","fSince","fLmin","fAmin","fUntil","fStanding","fState","fFacades","fBy","fPhotos","fRecent"];
+let FOLD_DEF={};
+/* rempli = non vide et différent de la valeur d’un témoin neuf (ex. statut « À vérifier ») */
+function foldFilled(ids,def){return ids.filter(i=>{const e=$("#"+i);if(!e)return false;if(e.type==="checkbox")return e.checked;const v=String(e.value||"").trim();return v!==""&&!(def&&def[i]===v)}).length}
+function foldTemUpd(){const d=$("#fMore");if(!d)return;const n=foldFilled(FOLD_TEM.flatMap(g=>g[1]),FOLD_DEF);$("#fMoreN").textContent=n?n+" rempli"+(n>1?"s":""):"";$("#fMoreN").hidden=!n}
+function foldFilUpd(){const d=$("#fMoreF");if(!d)return;const ids=["fStatus","fNature","fDistrict","fUmin","fUmax","fSince","fLmin","fLmax","fAmin","fAmax","fUntil","fStanding","fState","fFacades","fBy","fPhotos","fRecent"];
+  const n=foldFilled(ids);$("#fMoreFN").textContent=n?n+" actif"+(n>1?"s":""):"";$("#fMoreFN").hidden=!n}
+(function foldInit(){const F=$("#form");if(!F||$("#fMore"))return;
+  const obs=$("#f_notes")&&$("#f_notes").closest("fieldset");
+  const D=h("details",{class:"fmore",id:"fMore"},h("summary",null,h("span",{text:"Plus de détails"}),h("span",{class:"badge",id:"fMoreN",hidden:true})),
+    h("p",{class:"note",text:"Commune, adresse, étage, état, standing, caractéristiques, canal, contact, lien, n° de dossier… Rien n’est perdu : ces champs restent enregistrés avec le témoin."}));
+  FOLD_TEM.forEach(([t,ids])=>{const g=h("div",{class:"fgrid"});ids.forEach(i=>{const e=$("#"+i);const l=e&&(e.closest("label")||e);if(l)g.append(l)});
+    if(g.children.length)D.append(h("div",{class:"fmh",text:t}),g)});
+  if(obs)obs.before(D);else F.append(D);
+  /* fieldsets restés vides (Description, Caractéristiques) : cachés */
+  $$("#form > fieldset").forEach(fs=>{const g=fs.querySelector(".fgrid");if(g&&!g.children.length&&!fs.querySelector("textarea,.seg,.thumbs,.calc"))fs.hidden=true});
+  F.addEventListener("input",foldTemUpd);F.addEventListener("change",foldTemUpd);D.addEventListener("toggle",foldTemUpd);
+  const q=$("#qFill");if(q)q.addEventListener("click",()=>setTimeout(foldTemUpd,80));
+  /* filtres */
+  const P=$("#filters");if(P&&!$("#fMoreF")){const wide=P.querySelector(".wide"),G=h("div",{class:"fmgrid"});
+    const DF=h("details",{class:"fmore ffold",id:"fMoreF"},h("summary",null,h("span",{text:"Plus de filtres"}),h("span",{class:"badge",id:"fMoreFN",hidden:true})),G);
+    FOLD_FIL.forEach(i=>{const e=$("#"+i);const l=e&&(e.closest("label"));if(l)G.append(l)});
+    if(wide)wide.after(DF);else P.append(DF);
+    const r=$("#fReset");if(r&&wide){wide.append(r)}
+    P.addEventListener("input",foldFilUpd);P.addEventListener("change",foldFilUpd);
+    $("#fBtn").addEventListener("click",()=>{foldFilUpd();if(foldFilled(FOLD_FIL)&&!DF.open)DF.open=true});
+    if(r)r.addEventListener("click",()=>setTimeout(foldFilUpd,30))}
+})();
+{const _o=openForm;openForm=function(c){const r=_o.apply(this,arguments);const d=$("#fMore");if(d)d.open=false;
+  if(!c){FOLD_DEF={};FOLD_TEM.flatMap(g=>g[1]).forEach(i=>{const e=$("#"+i);if(e&&e.type!=="checkbox")FOLD_DEF[i]=String(e.value||"").trim()})}
+  setTimeout(foldTemUpd,30);return r}}
+
+/* ---------- Ouvrir Karazal (vt-v52) ---------- */
+const KARAZAL_URL="https://e-auc.org/karazal";
+async function openKarazal(tf){tf=String(tf||"").trim();
+  /* l'onglet s'ouvre tout de suite (dans le geste), la copie se fait ensuite */
+  const win=window.open(KARAZAL_URL,"_blank","noopener");
+  let copied=false;if(tf){try{await navigator.clipboard.writeText(tf);copied=true}catch(e){
+    try{const t=document.createElement("textarea");t.value=tf;t.setAttribute("readonly","");t.style.position="fixed";t.style.opacity="0";document.body.append(t);t.select();copied=document.execCommand("copy");t.remove()}catch(_){}}}
+  toast(tf?(copied?"Titre foncier "+tf+" copié : colle-le dans « Recherche géographique » de Karazal.":"Karazal ouvert. Titre foncier à chercher : "+tf):"Karazal ouvert (pas de n° de titre foncier dans ce témoin).");
+  return {tf,copied,opened:win!==undefined}}
+{const b=$("#tfKaraz");if(b)b.onclick=()=>openKarazal($("#f_tf").value)}
+
+/* ---------- photo du croquis papier (vt-v52) ---------- */
+let visCkPh=[];
+function ckPhMount(){$("#ckPhFs")?.remove();const B=$("#visBody");if(!B)return;
+  const camIn=h("input",{type:"file",id:"ckPhCam",accept:"image/*",capture:"environment",hidden:true,onchange:ckPhAdd}),galIn=h("input",{type:"file",id:"ckPhGal",accept:"image/*",multiple:true,hidden:true,onchange:ckPhAdd});
+  const F=h("fieldset",{id:"ckPhFs",class:"ckphfs"},h("legend",{text:"Croquis papier"}),
+    h("p",{class:"note",text:"Tu as dessiné le croquis sur papier ? Prends-le en photo, bien à plat et de face : la photo est gardée dans la fiche (même sans réseau) et ajoutée au PDF, une page par photo."}),
+    h("div",{class:"thumbs",id:"ckPhThumbs"}),camIn,galIn,
+    h("div",{class:"acts",style:"padding:0"},h("button",{type:"button",class:"btn sm pri",id:"ckPhBtn",text:"Photo du croquis papier",onclick:()=>camIn.click()}),
+      h("button",{type:"button",class:"btn sm",id:"ckPhPick",text:"Choisir une image",onclick:()=>galIn.click()})));
+  const ck=$("#ckFs"),ph=$("#vThumbs")&&$("#vThumbs").closest("fieldset");
+  if(ck)ck.after(F);else if(ph)ph.before(F);else B.append(F);
+  if(visRO)F.querySelectorAll("button").forEach(b=>b.disabled=true);ckPhRender()}
+function ckPhRender(){const T=$("#ckPhThumbs");if(!T)return;T.innerHTML="";
+  visCkPh.forEach((p,i)=>T.append(h("div",{class:"th"},h("img",{"data-pid":p.t||p.id,src:photoUrl(p,1),alt:"Croquis papier "+(i+1)}),
+    visRO?null:h("button",{type:"button",class:"x","aria-label":"Retirer la photo du croquis",text:"✕",onclick:()=>{visCkPh.splice(i,1);ckPhRender();visTouch()}}))));
+  if(!visCkPh.length)T.append(h("span",{class:"meta",text:"Aucune photo de croquis papier."}))}
+async function ckPhAdd(e){const files=[...e.target.files];e.target.value="";if(!files.length)return;const bs=["#ckPhBtn","#ckPhPick"].map(s=>$(s)).filter(Boolean);bs.forEach(b=>b.disabled=true);
+  for(const f of files){try{const big=await fitPhoto(f,[[2000,.82],[1600,.78],[1280,.72],[1024,.66]]),small=await fitPhoto(f,[[480,.72]]);
+    const tag="visite:"+(visEditing?.id||visNewId||"");const id=await store.uploadPhoto(big,tag),t=await store.uploadPhoto(small,tag);visCkPh.push({id,t});ckPhRender();visTouch()}
+    catch(err){toast(errMsg(err,"La photo du croquis n’a pas pu être gardée."))}}
+  bs.forEach(b=>b.disabled=false);if(navigator.onLine===false)toast("Photo du croquis gardée sur l’appareil : envoi au retour du réseau.")}
+{const _o=openVisite;openVisite=function(v,preset){if(canVisites()){const d=v||preset||{};visCkPh=[...(d.ckPh||[])]}const r=_o.apply(this,arguments);if($("#visDlg").open)ckPhMount();return r}}
+{const _r=readVisite;readVisite=function(){const o=_r.apply(this,arguments);o.ckPh=[...visCkPh];return o}}
+/* PDF : une page « Croquis papier » par photo, après les croquis dessinés */
+function ckPhSize(url){return new Promise(res=>{const i=new Image();i.onload=()=>res([i.naturalWidth||i.width,i.naturalHeight||i.height]);i.onerror=()=>res(null);i.src=url})}
+async function addCkPhotosToPdf(doc,v){const L=(v&&v.ckPh)||[];let n=0;
+  for(let k=0;k<L.length;k++){const p=L[k];let url=IMG[p.id];if(!url){try{url=await getPhoto(p.id);IMG[p.id]=url}catch(e){url=null}}if(!url)continue;
+    const sz=await ckPhSize(url);if(!sz||!sz[0]||!sz[1])continue;const land=sz[0]>sz[1];
+    doc.addPage("a4",land?"landscape":"portrait");const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),m=10,top=18;
+    doc.setFontSize(12);doc.text("Croquis papier"+(L.length>1?" ("+(k+1)+"/"+L.length+")":"")+(v.dossier?" · dossier "+v.dossier:""),m,12);
+    const r=Math.min((pw-2*m)/sz[0],(ph-top-m)/sz[1]),w=sz[0]*r,hh=sz[1]*r;doc.addImage(url,"JPEG",(pw-w)/2,top,w,hh);n++}
+  return n}
+{const _a=addPlansToPdf;addPlansToPdf=async function(doc,v){await _a.apply(this,arguments);await addCkPhotosToPdf(doc,v)}}
+
+/* ===================== vt-v53 : 2e conseil (choix d’Anass du 25/12/2026) ===================== */
+/* ---------- 2) l'appli s'ouvre depuis la copie du téléphone ; la nouvelle version arrive en arrière-plan ---------- */
+let SWW=null,swAsked=false,swReloadWhenBack=false;
+function swBarUpd(){const b=$("#swBar");if(b)b.hidden=!SWW}
+function swBusy(){return !!document.querySelector("dialog[open]")}
+function swReload(){if(window.__vtSwReloading)return;window.__vtSwReloading=true;location.reload()}
+function swWatch(reg){if(!reg||!navigator.serviceWorker)return reg;
+  const ready=w=>{if(!w||!navigator.serviceWorker.controller)return;SWW=w;swBarUpd()};
+  if(reg.waiting)ready(reg.waiting);
+  reg.addEventListener("updatefound",()=>{const w=reg.installing;if(w)w.addEventListener("statechange",()=>{if(w.state==="installed")ready(w)})});
+  /* bascule sur la nouvelle version : sur « Mettre à jour », ou quand l'appli passe en arrière-plan
+     (rechargée en revenant, sauf si une fenêtre est ouverte : fiche, témoin, croquis…) */
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{SWW=null;swBarUpd();
+    if(swAsked||document.visibilityState==="visible"&&!swBusy())swReload();else swReloadWhenBack=true});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="hidden"){if(SWW)try{SWW.postMessage({vt:"skip"})}catch(e){}}
+    else{if(swReloadWhenBack&&!swBusy())swReload();else reg.update().catch(()=>{})}});
+  setInterval(()=>{if(document.visibilityState==="visible")reg.update().catch(()=>{})},30*60e3);
+  return reg}
+{const g=$("#swGo");if(g)g.onclick=()=>{if(!SWW){swReload();return}swAsked=true;g.disabled=true;g.textContent="Mise à jour…";try{SWW.postMessage({vt:"skip"})}catch(e){swReload()}}}
+/* les photos des fiches (gardées sur l'appareil) ne doivent pas être effacées par le navigateur quand la place manque */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist().catch(()=>{})}).catch(()=>{})}catch(e){}
+
+/* ---------- 6) un seul bouton « + Ajouter » ---------- */
+function addMenuClose(){const m=$("#addMenu");if(m)m.hidden=true;const b=$("#addMenuBtn");if(b)b.setAttribute("aria-expanded","false")}
+function addMenuUpd(){const tem=canAdd()&&canTem(),vis=canVisites(),nm=$("#aTem b"),lb=$("#addBtn span:last-child");
+  $("#aTem").hidden=!tem;$("#aNote").hidden=!tem;$("#aVis").hidden=!vis;
+  if(nm)nm.textContent=lb&&/transaction/i.test(lb.textContent)?"Nouvelle transaction":"Nouveau témoin";
+  /* dans les fiches de visite, « Nouvelle fiche » d'abord */
+  const m=$("#addMenu");if(m&&curMod==="visites")m.prepend($("#aVis"));else if(m)m.append($("#aVis"));
+  $("#addWrap").hidden=curMod==="admin"||curMod==="none"||(!tem&&!vis)}
+$("#addMenuBtn").onclick=e=>{e.stopPropagation();addMenuUpd();const m=$("#addMenu");if($("#addWrap").hidden)return;
+  const vis=[...m.querySelectorAll("button")].filter(b=>!b.hidden);
+  if(vis.length===1){vis[0].click();return}
+  m.hidden=!m.hidden;$("#addMenuBtn").setAttribute("aria-expanded",String(!m.hidden))};
+document.addEventListener("click",e=>{if(!e.target.closest("#addWrap"))addMenuClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")addMenuClose()});
+$("#aTem").onclick=()=>{addMenuClose();openForm()};
+$("#aNote").onclick=()=>{addMenuClose();openForm();setTimeout(()=>{const q=$("#qText");if(q){q.focus();q.closest("details,fieldset,section")?.scrollIntoView?.({block:"start"})}},80)};
+$("#aVis").onclick=()=>{addMenuClose();if(curMod!=="visites")showMod("visites");chooseKind()};
+{const ma=$("#mAdmin");if(ma)ma.onclick=()=>{closeMenu();showMod("admin")}}
+{const _sm=showMod;showMod=function(m){const r=_sm.apply(this,arguments);try{addMenuUpd()}catch(e){}return r}}
+{const _ar=applyRoleUi;applyRoleUi=function(){const r=_ar.apply(this,arguments);try{addMenuUpd();$("#mEsri").hidden=!isOwner()}catch(e){}return r}}
+try{addMenuUpd()}catch(e){}
+
+/* ---------- 4) clé Esri : le propriétaire la colle lui-même (jamais dans un message) ---------- */
+function esriUi(){const st=$("#esriSt");if(!st)return;
+  st.textContent=!EKEY?"Aucune clé : la carte utilise les tuiles sans clé, comme avant.":window.VT_ESRI_FALLBACK?"Clé refusée par Esri : la carte est revenue aux tuiles sans clé. Vérifie la clé, le site autorisé (https://nessanass.github.io) et sa date de fin.":"Clé enregistrée : la carte satellite passe par l’accès officiel d’Esri.";
+  $("#esriDel").hidden=!EKEY}
+$("#mEsri").onclick=()=>{closeMenu();if(!isOwner())return;$("#esriIn").value="";$("#esriIn").type="password";$("#esriEye").textContent="Afficher";esriUi();$("#esriDlg").showModal()};
+$("#esriEye").onclick=()=>{const i=$("#esriIn"),sh=i.type==="password";i.type=sh?"text":"password";$("#esriEye").textContent=sh?"Masquer":"Afficher"};
+async function esriStore(k){if(!isOwner()||!fdb)return;const b=$("#esriSave");b.disabled=true;
+  try{await commitSoft(fdb.doc("config/map").set({esriKey:k,updatedAt:Date.now()},{merge:true}));esriSetKey(k,true);$("#esriIn").value="";esriUi();
+    toast(k?"Clé de la carte enregistrée.":"Clé de la carte retirée : tuiles sans clé, comme avant.");if(k)$("#esriDlg").close()}
+  catch(e){$("#esriSt").textContent=errMsg(e,"Enregistrement impossible.")}b.disabled=false}
+$("#esriSave").onclick=()=>{const k=$("#esriIn").value.replace(/\s+/g,"");if(!k){$("#esriSt").textContent="Colle d’abord la clé.";return}
+  if(!/^[A-Za-z0-9._\-]{20,}$/.test(k)){$("#esriSt").textContent="Ça ne ressemble pas à une clé Esri (une longue suite de lettres et de chiffres).";return}esriStore(k)};
+$("#esriDel").onclick=()=>esriStore("");
+
+/* ---------- 7) consultation d'un témoin : un grand bouton, le reste sous « Plus » ---------- */
+function vMoreClose(){$("#vMoreM").hidden=true;$("#vMore").setAttribute("aria-expanded","false")}
+function vSelUpd(){const b=$("#vSel");if(!b||!viewing)return;const on=sel.has(viewing.id);b.textContent=on?"✓ Dans l’étude · Retirer":"Ajouter à l’étude";b.classList.toggle("pri",!on);b.classList.toggle("on",on)}
+$("#vMore").onclick=e=>{e.stopPropagation();const m=$("#vMoreM");m.hidden=!m.hidden;$("#vMore").setAttribute("aria-expanded",String(!m.hidden))};
+$("#vMoreM").addEventListener("click",e=>{if(e.target.closest("button"))setTimeout(vMoreClose,0)});
+document.addEventListener("click",e=>{if(!e.target.closest("#vMoreW"))vMoreClose()});
+$("#view").addEventListener("close",vMoreClose);
+$("#vEst").onclick=()=>{const c=viewing,g=gpsOf(c);if(!g){toast("Ce témoin n’a pas de position GPS.");return}$("#view").close();openEst(gps6(g),{type:c.type,tx:c.tx})};
+{const _ov=openView;openView=function(c){const r=_ov.apply(this,arguments);try{vSelUpd();$("#vEst").hidden=!gpsOf(c)}catch(e){}return r}}
+{const _vs=$("#vSel").onclick;$("#vSel").onclick=function(){if(_vs)_vs.apply(this,arguments);vSelUpd()}}
+
+/* ---------- 8) Estimation rapide : médiane du prix au m² autour d'un point (témoins vérifiés seulement) ---------- */
+let EST={g:null,used:[]};
+const gps6=g=>g?g[0].toFixed(6)+", "+g[1].toFixed(6):"";   /* toujours 6 décimales : coordsFrom en demande au moins 3 */
+function estFill(){const t=$("#estType");if(t.options.length<=1)TYPES.forEach(x=>t.append(h("option",{value:x,text:x})))}
+function openEst(pt,o={}){estFill();$("#estPt").value=pt||"";if(o.type!=null)$("#estType").value=TYPES.includes(o.type)?o.type:"";
+  if(o.tx)$("#estTx").value=o.tx==="Location"?"Location":"Vente";
+  $("#estDlg").showModal();estRun()}
+function estCalc(p){const g=coordsFrom(p.pt);if(!g)return {err:"Point illisible : écris « latitude, longitude »."};
+  const R=+p.r||500,maxAge=p.age?+p.age:null,S0=numOf(p.s);
+  const r=items.filter(c=>{if(c.status!=="Vérifié"||(c.tx||"Vente")!==p.tx)return false;if(p.type&&c.type!==p.type)return false;
+      if(p.nat==="tr"&&c.nature!=="Transaction")return false;if(p.nat==="off"&&c.nature==="Transaction")return false;
+      if(maxAge){const a=ageMonths(c);if(a!=null&&a>maxAge)return false}
+      const u=ppmOf(c);if(!(u>0)||!isFinite(u))return false;const cg=gpsOf(c);if(!cg)return false;c._ed=distM(g,cg);return c._ed<=R})
+    .sort((a,b)=>a._ed-b._ed);
+  const st=stats(r.map(ppmOf));
+  return {g,R,tx:p.tx,n:r.length,st,used:r,s:S0>0?S0:null,
+    val:st&&S0>0?{med:st.med*S0,q1:st.q1*S0,q3:st.q3*S0}:null}}
+function numOf(v){const n=parseFloat(String(v||"").replace(/\s/g,"").replace(",","."));return isFinite(n)?n:null}
+function estRun(){const p={pt:$("#estPt").value,type:$("#estType").value,tx:$("#estTx").value,r:$("#estR").value,nat:$("#estNat").value,age:$("#estAge").value,s:$("#estS").value};
+  const R=$("#estRes"),Ls=$("#estList");R.innerHTML="";Ls.innerHTML="";const x=estCalc(p);EST={g:x.g||null,used:x.used||[],p};
+  $("#estShow").hidden=!x.n;
+  if(x.err){R.append(h("div",{class:"warnbox",text:x.err}));return x}
+  const u=unitSuf(x.tx),rl=x.R>=1000?(x.R/1000)+" km":x.R+" m";
+  if(!x.n){R.append(h("div",{class:"warnbox",text:"Aucun témoin vérifié à moins de "+rl+" pour ces choix. Élargis le rayon, ou marque des témoins « Vérifié »."}));return x}
+  R.append(h("div",{class:"estbig"},h("span",{class:"k",text:"Médiane"}),h("b",{class:"num",text:fmt(Math.round(x.st.med))}),h("span",{text:" "+u})),
+    h("div",{class:"meta",text:x.n+" témoin"+(x.n>1?"s":"")+" vérifié"+(x.n>1?"s":"")+" à moins de "+rl+(x.n>1?" · fourchette (quartiles) "+fmt(Math.round(x.st.q1))+" à "+fmt(Math.round(x.st.q3))+" · de "+fmt(Math.round(x.st.min))+" à "+fmt(Math.round(x.st.max)):"")}));
+  const rd=v=>{const k=x.tx==="Location"?100:1000;return fmt(Math.round(v/k)*k)};
+  if(x.val)R.append(h("div",{class:"estval"},h("span",{text:"Pour "+fmtS(x.s)+" m² : "}),h("b",{class:"num",text:rd(x.val.med)+priceSuf(x.tx)}),x.n>1?h("span",{class:"meta",text:" (de "+rd(x.val.q1)+" à "+rd(x.val.q3)+")"}):null));
+  if(x.n<3)R.append(h("div",{class:"warnbox",text:"Moins de 3 témoins : à prendre comme une indication seulement."}));
+  x.used.slice(0,25).forEach(c=>Ls.append(h("button",{type:"button",class:"estrow",onclick:()=>{$("#estDlg").close();openView(c)}},
+    h("span",{class:"num",text:fmt(Math.round(ppmOf(c)))+" "+u}),h("span",{text:[c.type,c.nature==="Transaction"?"Transaction":"Offre",c.surface?fmtS(c.surface)+" m²":"",[c.district,c.city].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}),
+    h("span",{class:"meta",text:Math.round(c._ed)+" m"+(c.date?" · "+new Date(c.date).toLocaleDateString("fr-FR"):"")}))));
+  if(x.used.length>25)Ls.append(h("div",{class:"meta",text:"… et "+(x.used.length-25)+" autres"}));
+  return x}
+["#estPt","#estS"].forEach(s=>$(s).addEventListener("input",()=>{clearTimeout(EST.t);EST.t=setTimeout(estRun,250)}));
+["#estType","#estTx","#estR","#estNat","#estAge"].forEach(s=>$(s).addEventListener("change",estRun));
+$("#estShow").onclick=()=>{if(!EST.g)return;$("#estDlg").close();FIDS.forEach(i=>{const e=$("#"+i);if(e)e.value=""});
+  $("#near").value=gps6(EST.g);$("#radius").value=EST.p.r;$("#fType").value=EST.p.type||"";$("#fTx").value=EST.p.tx;{const s=$("#fStatus");if(s)s.value="Vérifié"}
+  if(curMod!=="temoins")showMod("temoins");view="map";LS.set("mc_view",view);shown=0;mv=null;render();window.scrollTo({top:0})};

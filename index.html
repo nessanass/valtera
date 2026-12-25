@@ -1,29 +1,29 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-sec="temoins">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Valtera</title>
 <meta name="description" content="Valtera, plateforme d’expertise immobilière : témoins de marché, carte satellite, études de marché.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems https://valtera-1ad0f.firebaseapp.com; frame-src https://valtera-1ad0f.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self'; img-src 'self' data: blob: https://server.arcgisonline.com https://ibasemaps-api.arcgis.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://apis.google.com https://nominatim.openstreetmap.org https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems https://valtera-1ad0f.firebaseapp.com; frame-src https://valtera-1ad0f.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0b1e3b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Valtera">
-<script src="boot.js?v=20261224003841"></script>
+<script src="boot.js?v=20261225193017"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="preload" href="vendor/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=20261224003841">
+<link rel="stylesheet" href="style.css?v=20261225193017">
 </head>
 <body>
 <section class="gate gut" id="gate" hidden>
   <div class="gate-card">
-    <div class="gate-logo"><svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true"><rect class="lg" width="32" height="32" rx="8" fill="#1d6fe0"/><path d="M8.2 8.6 16 22.4 22.2 11.4" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.2" cy="8.2" r="3" fill="#e9a948"/><path d="M6.5 26h19" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/></svg><div><h1>Valtera</h1><div class="tag">Expertise immobilière</div></div></div>
+    <div class="gate-logo"><svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f1b2d"/><rect x=".5" y=".5" width="31" height="31" rx="7.5" fill="none" stroke="#fff" stroke-opacity=".14"/><path d="M8.4 8.8 15.6 22.4" stroke="#4f8ef7" stroke-width="3.4" stroke-linecap="round"/><path d="M15.6 22.4 22.3 10.6" stroke="#34c98f" stroke-width="3.4" stroke-linecap="round"/><circle cx="25" cy="7.4" r="2.8" fill="#ff8a3d"/><path d="M7.4 26.6h17.2" stroke="#f0628f" stroke-width="2.1" stroke-linecap="round"/></svg><div><h1>Valtera</h1><div class="tag">Expertise immobilière</div></div></div>
     <p>Témoins de marché, visites et dossiers d’expertise, réunis dans un seul outil de terrain.</p>
     <button class="btn pri big" id="loginBtn" type="button" hidden><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Se connecter avec Google</button>
     <div class="gate-wait" id="gateWait" hidden><span class="spin" aria-hidden="true"></span></div>
@@ -41,28 +41,40 @@
 <header class="bar gut">
   <div class="in">
     <div class="brand">
-      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect class="lg" width="32" height="32" rx="8" fill="#1d6fe0"/><path d="M8.2 8.6 16 22.4 22.2 11.4" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.2" cy="8.2" r="3" fill="#e9a948"/><path d="M6.5 26h19" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f1b2d"/><rect x=".5" y=".5" width="31" height="31" rx="7.5" fill="none" stroke="#fff" stroke-opacity=".14"/><path d="M8.4 8.8 15.6 22.4" stroke="#4f8ef7" stroke-width="3.4" stroke-linecap="round"/><path d="M15.6 22.4 22.3 10.6" stroke="#34c98f" stroke-width="3.4" stroke-linecap="round"/><circle cx="25" cy="7.4" r="2.8" fill="#ff8a3d"/><path d="M7.4 26.6h17.2" stroke="#f0628f" stroke-width="2.1" stroke-linecap="round"/></svg>
       <div><h1>Valtera</h1><small><span class="dot off" id="onlineDot"></span><span id="count">Chargement…</span></small></div>
     </div>
     <button class="ibtn lab" id="pasteBtn" type="button" aria-label="Coller une note"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2.2"/><path d="M9 4.5V3.4h6v1.1M8.6 10h6.8M8.6 13.4h6.8M8.6 16.8h4"/></svg></span><span class="lbl">Coller une note</span></button>
     <button class="btn pri fab" id="addBtn" type="button"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></span><span>Nouveau témoin</span></button>
+    <div class="addwrap" id="addWrap">
+      <button class="btn pri fab" id="addMenuBtn" type="button" aria-haspopup="true" aria-expanded="false"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Ajouter</span></button>
+      <div class="menu addmenu" id="addMenu" hidden>
+        <button type="button" id="aTem"><b>Nouveau témoin</b><small>Saisir un témoin à la main</small></button>
+        <button type="button" id="aNote"><b>Depuis une note</b><small>Coller une annonce, une note de la Conservation foncière…</small></button>
+        <button type="button" id="aVis"><b>Nouvelle fiche</b><small>Fiche de visite, fiche terrain, état d’avancement</small></button>
+      </div>
+    </div>
     <div class="menuwrap">
-      <button class="ubtn" id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Compte et menu"><span class="av" id="uAv">·</span><span class="uname" id="uName">Mon compte</span><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 9.5 5 5 5-5"/></svg></span></button>
+      <button class="ubtn" id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Compte et menu"><span class="av" id="uAv">·</span><span class="c2dot" id="nbAcc" hidden></span><span class="uname" id="uName">Mon compte</span><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 9.5 5 5 5-5"/></svg></span></button>
       <div class="menu" id="menu" hidden>
-        <button type="button" id="mPaste">Coller une note</button>
+        <button type="button" id="mAdmin" hidden>Administration <span class="c2nb" id="nbAdm2" hidden></span></button>
         <button type="button" id="mEtudes">Mes études de marché</button>
-        <hr>
-        <button type="button" id="importBtn">Importer My Maps (KML)</button>
-        <button type="button" id="csvBtn">Importer CSV (Google Maps)</button>
+        <details class="mgrp" id="mgIO"><summary>Importer / Exporter</summary><div class="mgb">
         <button type="button" id="exportBtn">Exporter Excel (CSV)</button>
         <button type="button" id="kmlExport">Exporter pour Google My Maps (KML)</button>
-        <hr>
+        <button type="button" id="mBackup">Exporter les témoins (JSON)</button>
+        <button type="button" id="importBtn">Importer My Maps (KML)</button>
+        <button type="button" id="csvBtn">Importer CSV (Google Maps)</button>
+        <button type="button" id="mRestore">Importer des témoins (JSON)</button>
+        </div></details>
+        <details class="mgrp" id="mgSet"><summary>Réglages</summary><div class="mgb">
+        <button type="button" id="mDrive" hidden>Sauvegarde Google Drive</button>
+        <button type="button" id="mEsri" hidden>Clé de la carte (Esri)</button>
         <button type="button" id="mSettings">Réglages des calculs</button>
         <button type="button" id="mSig">Ma signature</button>
         <button type="button" id="mApk">Application Android (APK)</button>
+        </div></details>
         <hr>
-        <button type="button" id="mBackup">Sauvegarde complète (JSON)</button>
-        <button type="button" id="mRestore">Importer une sauvegarde (JSON)</button>
         <button type="button" id="mLogout" hidden>Se déconnecter <span class="meta" id="acctMail"></span></button>
       </div>
     </div>
@@ -76,11 +88,10 @@
   <button type="button" data-m="carte" id="modCarte"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2-6-2Z"/><path d="M9 4.5v13M15 6.5v13"/></svg></span><span class="t">Carte</span></button>
   <button type="button" data-m="visites" id="modVisites"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2.2"/><path d="M9 4.5V3.4h6v1.1M9 12.6l2.1 2.1 4-4.2"/></svg></span><span class="t">Fiches de visite</span><span class="ts">Visites</span><span class="nb" id="nbVis" hidden></span></button>
   <button type="button" data-m="admin" id="modAdmin" hidden><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 5 6v5.3c0 4.3 2.9 8 7 9.5 4.1-1.5 7-5.2 7-9.5V6l-7-2.8Z"/><path d="m9.2 12 2 2 3.8-3.9"/></svg></span><span class="t">Administration</span><span class="ts">Admin</span><span class="nb alert" id="nbAdm" hidden></span></button>
-  <button type="button" data-m="dossiers" class="soon"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.6A1.6 1.6 0 0 1 5.1 6h3.8l2 2.1h8a1.6 1.6 0 0 1 1.6 1.6v7.7a1.6 1.6 0 0 1-1.6 1.6H5.1a1.6 1.6 0 0 1-1.6-1.6Z"/></svg></span><span class="t">Dossiers</span><span class="tag">bientôt</span></button>
-  <button type="button" data-m="ia" class="soon"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2 13.7 9l4.8 1.7-4.8 1.7L12 17.2l-1.7-4.8-4.8-1.7L10.3 9Z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/></svg></span><span class="t">Assistant IA</span><span class="tag">bientôt</span></button>
 </div></nav>
 <div class="authbar gut" id="authBar" hidden><div class="in"><span id="authTxt"></span></div></div>
 
+<div class="swbar gut" id="swBar" hidden><div class="in"><span id="swTxt">Nouvelle version de Valtera prête.</span><button class="btn sm pri" id="swGo" type="button">Mettre à jour</button></div></div>
 <div class="reqbar gut" id="reqBar" hidden><div class="in"><span id="reqBarTxt"></span><button class="btn sm pri" id="reqBarGo" type="button">Voir les demandes</button></div></div>
 <main class="gut" id="temoinsView">
   <div class="in">
@@ -92,7 +103,7 @@
       <button class="btn" id="fBtn" type="button" aria-expanded="false"><span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h9.5M17.5 7.5H20M4 16.5h3.5M11.5 16.5H20"/><circle cx="15.5" cy="7.5" r="2"/><circle cx="9.5" cy="16.5" r="2"/></svg></span>Filtres <span class="badge" id="fCount" hidden>0</span></button>
       <div class="seg natseg" id="natSeg" role="tablist" aria-label="Section"><button type="button" data-v="">Tout</button><button type="button" data-v="off">Offres</button><button type="button" data-v="tr">Transactions <span class="nb2" hidden></span></button></div>
       <div class="seg" id="views">
-        <button type="button" data-v="list">Cartes</button><button type="button" data-v="table">Tableau</button><button type="button" data-v="map">Carte</button>
+        <button type="button" data-v="list">Cartes</button><button type="button" data-v="table">Tableau</button>
       </div>
     </div>
 
@@ -160,12 +171,11 @@
       <div class="panel">
         <h3>Règles pour les autres comptes</h3>
         <ul class="rules">
-          <li><b>Toi</b> : tout, toujours (tous les témoins avec téléphones et contacts, toutes les fiches, le kilométrage).</li>
-          <li><b>Modules</b> : tu coches pour chaque personne Témoins, Carte, Fiches de visite, Croquis, Kilométrage. L’administration reste à toi seul.</li>
+          <li><b>Toi</b> : tout, toujours (tous les témoins avec téléphones et contacts, toutes les fiches).</li>
+          <li><b>Modules</b> : tu coches pour chaque personne Témoins, Carte, Fiches de visite, Croquis. L’administration reste à toi seul.</li>
           <li><b>Témoins visibles</b> : les siens, les siens + ceux de personnes choisies, ou tous ; tu peux lui cacher les tiens.</li>
           <li><b>Ajouter, jamais supprimer</b> : elle ajoute des témoins et des fiches, modifie les siens, ne supprime rien.</li>
           <li><b>Téléphones et contacts</b> : jamais visibles par les autres ; dans les remarques partagées ils deviennent « [tél. privé] » et « [contact privé] ».</li>
-          <li><b>Kilométrage</b> : chaque personne qui a le module tient sa propre note, séparée de la tienne.</li>
         </ul>
       </div>
   </div>
@@ -202,12 +212,8 @@
     <div class="quick">
       <label class="note" for="qText" style="color:var(--ink);font-weight:500">Remplissage rapide : colle ta note, l’observation SAX ou le texte de l’annonce</label>
       <textarea id="qText" placeholder="ex. Local à louer 40 m rdc Contact 0600 00 00 00 33.5685,-7.5848 prix 7500 dh par mois"></textarea>
-      <div class="shot" id="shotRow" hidden><img id="shotImg" alt=""><span>Capture jointe</span><button class="btn sm" type="button" id="shotDel">Retirer</button></div>
       <div class="row">
         <button class="btn pri sm" type="button" id="qFill">Remplir la fiche</button>
-        <button class="btn sm" type="button" id="qAI" hidden>Analyser avec Claude</button>
-        <button class="btn sm" type="button" id="qShot" hidden>Joindre une capture d’annonce</button>
-        <input type="file" id="shotInput" accept="image/*" hidden>
       </div>
       <div class="st" id="qStatus"></div>
     </div>
@@ -226,7 +232,7 @@
     <fieldset id="trFs" hidden>
       <legend>Transaction (Conservation foncière)</legend>
       <div class="fgrid">
-        <label>N° du titre foncier<input id="f_tf" placeholder="ex. 12345/C" autocomplete="off"></label>
+        <label>N° du titre foncier<span class="tfrow"><input id="f_tf" placeholder="ex. 12345/C" autocomplete="off"><button class="btn sm" type="button" id="tfKaraz" title="Copie le n° du titre foncier et ouvre Karazal">Ouvrir Karazal</button></span></label>
         <label class="s2">Vendeur <span class="u">(privé)</span><input id="f_vendeur" autocomplete="off"></label>
         <label class="s2">Acheteur <span class="u">(privé)</span><input id="f_acheteur" autocomplete="off"></label>
       </div>
@@ -331,8 +337,37 @@
   </div>
 </dialog>
 
+<dialog id="esriDlg">
+  <div class="dh"><h2>Clé de la carte (Esri)</h2><button class="btn" type="button" data-close>Fermer</button></div>
+  <div class="db">
+    <p class="note" style="margin-top:0">Avec ta clé gratuite ArcGIS Location Platform (limitée à ton site), la carte satellite passe par l’accès officiel d’Esri. Sans clé, Valtera utilise les mêmes tuiles qu’avant. Colle la clé ici toi-même : ne l’envoie à personne, ni dans un message.</p>
+    <label>Clé (API key)<span class="tfrow"><input id="esriIn" type="password" autocomplete="off" spellcheck="false" placeholder="AAPT…"><button class="btn sm" type="button" id="esriEye">Afficher</button></span></label>
+    <div class="note" id="esriSt" aria-live="polite"></div>
+    <div class="estacts" style="gap:8px"><button class="btn" type="button" id="esriDel">Retirer la clé</button><button class="btn pri" type="button" id="esriSave">Enregistrer</button></div>
+  </div>
+</dialog>
+
+<dialog id="estDlg" class="wide">
+  <div class="dh"><h2>Estimation rapide</h2><button class="btn" type="button" data-close>Fermer</button></div>
+  <div class="db">
+    <p class="note" style="margin-top:0">Médiane du prix au m² des témoins <b>vérifiés</b> autour d’un point. Surfaces pondérées (mezzanine et sous-sol pour moitié, comme dans les réglages) ; une location (« /mois ») donne un loyer au m² par mois.</p>
+    <div class="estf">
+      <label class="estpt">Point (GPS)<input id="estPt" inputmode="decimal" placeholder="33.5731, -7.5898"></label>
+      <label>Type de bien<select id="estType"><option value="">Tous</option></select></label>
+      <label>Opération<select id="estTx"><option>Vente</option><option>Location</option></select></label>
+      <label>Rayon<select id="estR"><option value="300">300 m</option><option value="500" selected>500 m</option><option value="1000">1 km</option><option value="2000">2 km</option><option value="5000">5 km</option></select></label>
+      <label>Nature<select id="estNat"><option value="">Offres et transactions</option><option value="off">Offres</option><option value="tr">Transactions</option></select></label>
+      <label>Période<select id="estAge"><option value="">Toutes les dates</option><option value="12">12 derniers mois</option><option value="24">24 derniers mois</option><option value="36">36 derniers mois</option></select></label>
+      <label>Surface du bien (m²)<input id="estS" inputmode="decimal" placeholder="facultatif"></label>
+    </div>
+    <div id="estRes" class="estres" aria-live="polite"></div>
+    <div id="estList" class="estlist"></div>
+    <div class="estacts"><button class="btn" type="button" id="estShow">Voir ces témoins sur la carte</button></div>
+  </div>
+</dialog>
+
 <dialog id="view" class="wide">
-  <div class="dh"><h2 id="vTitle"></h2><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" type="button" id="vSel">Ajouter à l’étude</button><button class="btn" type="button" id="vCopy">Copier le résumé</button><button class="btn" type="button" id="vNear">Comparables proches</button><button class="btn" type="button" id="vVerify" hidden>Marquer vérifié</button><button class="btn pri" type="button" id="vEdit">Modifier</button><button class="btn" type="button" data-close>Fermer</button></div></div>
+  <div class="dh"><h2 id="vTitle"></h2><div class="vacts"><button class="btn pri vbig" type="button" id="vSel">Ajouter à l’étude</button><div class="vmore" id="vMoreW"><button class="btn" type="button" id="vMore" aria-haspopup="true" aria-expanded="false">Plus</button><div class="menu" id="vMoreM" hidden><button type="button" id="vEdit">Modifier</button><button type="button" id="vVerify" hidden>Marquer vérifié</button><button type="button" id="vNear">Comparables proches</button><button type="button" id="vEst">Estimation rapide ici</button><button type="button" id="vCopy">Copier le résumé</button></div></div><button class="btn" type="button" data-close>Fermer</button></div></div>
   <div class="db" id="vBody"></div>
 </dialog>
 
@@ -441,18 +476,17 @@
 <div id="printArea" aria-hidden="true"></div>
 
 <dialog id="agDlg" class="wide">
-  <div class="dh"><div><h2>Agenda des visites</h2><div class="meta">Choisis un rendez-vous : la fiche se remplit avec le dossier, la date, le client, le GPS et le contact. Tu complètes le reste sur place.</div></div><button class="btn" type="button" data-close>Fermer</button></div>
+  <div class="dh"><div><h2>Coller un rendez-vous</h2><div class="meta">Dans ton agenda, copie le titre et la description du rendez-vous, colle-les ici : la fiche se remplit avec le dossier, la date, le client, le GPS et le contact. Tu complètes le reste sur place.</div></div><button class="btn" type="button" data-close>Fermer</button></div>
   <div class="db">
-    <div class="agbar">
+    <div class="agbar" hidden>
       <div class="agnav"><button type="button" class="btn sm" id="agPrev" aria-label="Jour précédent">‹</button><input type="date" id="agDate" aria-label="Date"><button type="button" class="btn sm" id="agNext" aria-label="Jour suivant">›</button>
         <button type="button" class="btn sm" id="agToday">Aujourd’hui</button><button type="button" class="btn sm" id="agTomorrow">Demain</button></div>
       <div class="agacc"><button type="button" class="btn pri" id="agConn"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/><path d="M7 12h2M11 12h2M7 14.6h2"/></svg><span>Connecter l’agenda Google</span></button>
         <div id="agAcc" hidden><select id="agCal" aria-label="Agenda"></select><span class="meta" id="agWho"></span><button type="button" class="linkbtn" id="agSwitch">Changer de compte</button></div></div>
     </div>
     <p class="note" id="agSt" role="status"></p>
-    <div class="aglist" id="agList"></div>
-    <details class="agpaste"><summary>Coller un rendez-vous (sans connexion Google)</summary>
-      <p class="meta">Dans Google Agenda, copie le titre et la description du rendez-vous, colle-les ici : Valtera lit le dossier, le GPS, le client et le contact.</p>
+    <div class="aglist" id="agList" hidden></div>
+    <details class="agpaste" open><summary>Rendez-vous copié</summary>
       <textarea id="agPaste" rows="4" placeholder="1234/2026 /// VISITE 1 // Appartement // Maarif&#10;NOM DU CLIENT&#10;33.5899, -7.6324"></textarea>
       <button type="button" class="btn" id="agPasteGo">Lire et créer la fiche</button></details>
   </div>
@@ -460,7 +494,7 @@
 <dialog id="kindDlg">
   <div class="dh"><div><h2>Nouvelle fiche</h2><div class="meta">Choisis le type de fiche.</div></div><button class="btn" type="button" data-close>Fermer</button></div>
   <div class="db kinds">
-    <button type="button" class="kindopt agopt" id="agFromKind" hidden><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/><path d="M7 12h2M11 12h2M7 14.6h2"/></svg><b>Depuis l’agenda Google</b><span class="meta">Choisis un rendez-vous : dossier, date, client, GPS et contact déjà remplis</span></button>
+    <button type="button" class="kindopt agopt" id="agFromKind" hidden><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4"/><path d="M7 12h2M11 12h2M7 14.6h2"/></svg><b>Depuis un rendez-vous de l’agenda</b><span class="meta">Colle le rendez-vous : dossier, date, client, GPS et contact déjà remplis</span></button>
     <button type="button" class="kindopt" data-kind="bien"><b>Fiche de visite</b><span class="meta">Appartement, villa, maison, local commercial, usine</span></button>
     <button type="button" class="kindopt" data-kind="terrain"><b>Fiche de visite : Terrain</b><span class="meta">Destination, viabilité, topographie, voie d’accès, servitudes</span></button>
     <button type="button" class="kindopt" data-kind="avancement"><b>État d’avancement</b><span class="meta">Avancement des travaux par lot et sous-lot, avancement global</span></button>
@@ -520,7 +554,7 @@
 <script src="vendor/firebase/firebase-app-compat.js"></script>
 <script src="vendor/firebase/firebase-auth-compat.js"></script>
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
-<script src="config.js?v=20261224003841"></script>
-<script src="app.js?v=20261224003841"></script>
+<script src="config.js?v=20261225193017"></script>
+<script src="app.js?v=20261225193017"></script>
 </body>
 </html>
