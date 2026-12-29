@@ -1390,13 +1390,13 @@ function visMerge(){const m=new Map();["owner","mine"].forEach(k=>(visSrc[k]||[]
   visites=[...m.values()];
   if(typeof setNb==="function")setNb("#nbVis",visites.length);if(curMod==="visites")renderVisites();if(curMod==="admin"&&typeof renderAdmin==="function")renderAdmin()}
 /* le propriétaire voit toutes les fiches ; les autres voient les leurs, plus celles du propriétaire si l'accès le permet (vérifié par le serveur) */
-function listenVisites(){if(visUnsub||!canVisites()||!fdb)return;setTimeout(visDraftRestore,1200);
+function listenVisites(){if(visUnsub||!canVisites()||!fdb)return;setTimeout(visDraftRestore,1200);setTimeout(ckOrphans,2200);
   const sub=(k,q,main)=>q.onSnapshot({includeMetadataChanges:true},s=>{visSrc[k]=s.docs.map(d=>({...d.data(),id:d.id}));
     visPendSrc[k]=s.docs.filter(d=>d.metadata&&d.metadata.hasPendingWrites).map(d=>d.id);visPendSet();visMerge();
     if(main&&!s.metadata.fromCache){if(isOwner()){ensureVisCounter().then(fixVisRefs);migratePlans()}else fixVisRefs()}},
     e=>{if(main)toast(errMsg(e,"Fiches de visite indisponibles."));else{delete visSrc[k];visMerge()}});
   visSrc={};visUnsubs=[sub("mine",isOwner()?visCol():visCol().where("createdBy","==",ME.uid),true)];
-  if(canCroquis())visUnsubs.push((isOwner()?plCol():plCol().where("createdBy","==",ME.uid)).onSnapshot({includeMetadataChanges:true},s=>{s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PLANS[ch.doc.id];else PLANS[ch.doc.id]=ch.doc.data().plans||[]});
+  if(canCroquis())visUnsubs.push((isOwner()?plCol():plCol().where("createdBy","==",ME.uid)).onSnapshot({includeMetadataChanges:true},s=>{PLANS_SEEN=true;s.docChanges().forEach(ch=>{if(ch.type==="removed")delete PLANS[ch.doc.id];else PLANS[ch.doc.id]=ch.doc.data().plans||[]});
     visPendSrc.plans=s.docs.filter(d=>d.metadata&&d.metadata.hasPendingWrites).map(d=>d.id);if(visPendSet()&&curMod==="visites")renderVisites()},()=>{}));
   visUnsub=()=>{visUnsubs.forEach(u=>{try{u()}catch(e){}});visUnsubs=[];visSrc={};Object.keys(PLANS).forEach(k=>delete PLANS[k])};
   if(!isOwner()&&(ME.visScope==="all"||ME.visScope==="shared"))fdb.doc("config/owner").get().then(d=>{const ou=d.exists?d.data().uid:null;if(!ou||!visUnsub||ou===ME.uid)return;
@@ -1542,7 +1542,7 @@ function openVisite(v,preset){
 function readVisite(){
   const o={kind:visKind};fieldsOf().forEach(([k,l,type])=>{if(type==="chips")o[k]=getChips(k);else if(type==="multi")o[k]=getChips(k,true);else{const e=$("#v_"+k);if(!e)return;const val=e.value.trim();o[k]=type==="num"?(val===""?null:(SURF_KEYS.has(k)?surfIn(val):numIn(val))):val}});
   o.gps=$("#v_gps").value.trim();const g=coordsFrom(o.gps);if(g)o.gps=gpsStr(g);
-  if(visKind==="bien")o.pieces=readRooms();if(visKind==="avancement")o.lots=readLots();if($("#vRefTbl"))o.refsM=readRefsM().filter(r=>!refEmpty(r));o.refs=[...visRefs];o.photos=[...visPhotos];o.plans=canCroquis()?JSON.parse(JSON.stringify(visPlans||[])):[];o.status=$("#visDone").checked?"terminee":"brouillon";o.shared=isOwner()?$("#visShared").checked:!!visEditing?.shared;return o}
+  if(visKind==="bien")o.pieces=readRooms();if(visKind==="avancement")o.lots=readLots();if($("#vRefTbl"))o.refsM=readRefsM().filter(r=>!refEmpty(r));o.refs=[...visRefs];o.photos=[...visPhotos];o.plans=canCroquis()?ckPlansNow():[];o.status=$("#visDone").checked?"terminee":"brouillon";o.shared=isOwner()?$("#visShared").checked:!!visEditing?.shared;return o}
 /* écriture d'une fiche (bouton Enregistrer et brouillon automatique, vt_draft.js).
    Sans numéro V-… connu, on fusionne (merge) : un numéro donné entre-temps par assignVisRef n'est jamais effacé. */
 async function visWrite(id,o0,base,at){const {plans,...o}=o0;
@@ -1568,7 +1568,7 @@ $("#visDel").onclick=async()=>{if(!visEditing||!isOwner())return;
   if(!visDelArmed){visDelArmed=true;$("#visDel").classList.add("arm");$("#visDel").textContent="Confirmer la suppression";return}
   /* plus de brouillon automatique pour cette fiche : on attend une écriture en cours (sinon elle la recréerait) */
   const bj=visBaseJ,id=visEditing.id;clearTimeout(visAutoT);clearTimeout(visLocalT);visBaseJ=visJ(readVisite());visAutoN=0;await visChain;
-  try{const b=fdb.batch();b.delete(visCol().doc(visEditing.id));if(nPlansOf(visEditing)||PLANS[visEditing.id])b.delete(plCol().doc(visEditing.id));[...(visEditing.photos||[]),...(visEditing.ckPh||[])].forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());visLocalDrop(id);$("#visDlg").close();toast("Fiche supprimée")}
+  try{(visPlans||[]).forEach(p=>p&&ckDraftDrop(p.id));const b=fdb.batch();b.delete(visCol().doc(visEditing.id));if(nPlansOf(visEditing)||PLANS[visEditing.id])b.delete(plCol().doc(visEditing.id));[...(visEditing.photos||[]),...(visEditing.ckPh||[])].forEach(p=>{b.delete(phCol().doc(p.id));if(p.t&&p.t!==p.id)b.delete(phCol().doc(p.t))});await commitSoft(b.commit());visLocalDrop(id);$("#visDlg").close();toast("Fiche supprimée")}
   catch(e){visBaseJ=bj;$("#visNote").textContent=errMsg(e)}};
 function chooseKind(preset){$("#kindDlg").showModal();$("#kindDlg").dataset.preset=JSON.stringify(preset||{})}
 $$("#kindDlg .kindopt").forEach(b=>b.onclick=()=>{let p={};try{p=JSON.parse($("#kindDlg").dataset.preset||"{}")}catch(e){}$("#kindDlg").close();openVisite(null,{...p,kind:b.dataset.kind});if(p.gps)autoPlace()});
@@ -1768,7 +1768,7 @@ function visAutoSave(){clearTimeout(visAutoT);if(!visShould())return Promise.res
 async function visDraftRestore(){if(visRestored||!ME.uid||!fdb)return;const L=visMyLocals();if(!L.length)return;
   if(!navigator.onLine)return;visRestored=true;let n=0,fail=false;
   for(const c of L){if($("#visDlg").open&&visCurId===c.id)continue;
-    try{let s;try{s=await visCol().doc(c.id).get({source:"server"})}catch(e){fail=true;continue}
+    try{let s;try{s=await visCol().doc(c.id).get({source:"server"})}catch(e){if(e&&e.code==="permission-denied")s={exists:false};else{fail=true;continue}}
       const cur=s.exists?{...s.data(),id:c.id}:null;
       if(cur&&(cur.updatedAt||0)>=c.at){visLocalDrop(c.id,c.at);continue}
       const {done}=await visWrite(c.id,c.o,cur||c.base,c.at);visAck(c.id,c.at,done);n++}
@@ -2693,7 +2693,7 @@ function ckLoupeDraw(svg,V){let L=$("#ckLoupe");const st=$("#ckStage");if(!st)re
   L.innerHTML='<div style="position:absolute;left:0;top:0;width:'+V.W+'px;height:'+V.H+'px;transform-origin:0 0;transform:translate('+(R-fp[0]*Z).toFixed(1)+'px,'+(R-fp[1]*Z).toFixed(1)+'px) scale('+Z+')">'+svg+'</div>'+
     '<div style="position:absolute;left:'+(R-10)+'px;top:'+(R-.75)+'px;width:20px;height:1.5px;background:#e11d48"></div><div style="position:absolute;left:'+(R-.75)+'px;top:'+(R-10)+'px;width:1.5px;height:20px;background:#e11d48"></div>'}
 function ckView(){const st=$("#ckStage").getBoundingClientRect();return {W:Math.max(50,Math.round(st.width)),H:Math.max(50,Math.round(st.height)),s:CK.s,tx:CK.tx,ty:CK.ty}}
-function ckDraw(){if(!CK.plan)return;const V=ckView();const o={grid:CK.grid,dims:CK.dims,sel:CK.sel,bg:"#ffffff",hit:!CK.ro&&(CK.tool==="select"||CK.tool==="erase")?CK.tool:"",hitW:CK_COARSE?22:16,ghost:!CK.ro&&CK.tool==="dim",brand:getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#1d6fe0"};
+function ckDraw(){if(!CK.plan)return;if(CK.dirty&&!CK.ro)ckKeepSoon();const V=ckView();const o={grid:CK.grid,dims:CK.dims,sel:CK.sel,bg:"#ffffff",hit:!CK.ro&&(CK.tool==="select"||CK.tool==="erase")?CK.tool:"",hitW:CK_COARSE?22:16,ghost:!CK.ro&&CK.tool==="dim",brand:getComputedStyle(document.documentElement).getPropertyValue("--brand").trim()||"#1d6fe0"};
   if((CK.tool==="wall"||CK.tool==="line")&&(CK.cur||CK.dragFrom)&&CK.hov){const last=CK.cur?CK.cur.pts[CK.cur.pts.length-1]:CK.dragFrom;if(last){o.prev=[last,CK.hov.p];if(CK.hov.g)o.guide={from:last,a:CK.hov.g.a,k:CK.hov.g.k};if(CK.dragFrom)o.pts=[CK.dragFrom]}}
   if((CK.tool==="dim"||CK.tool==="rect")&&CK.ptA){o.pts=[CK.ptA];if(CK.hov&&CK.tool==="dim"){o.prev=[CK.ptA,CK.hov.p];if(CK.hov.g)o.guide={from:CK.ptA,a:CK.hov.g.a,k:CK.hov.g.k}}
     if(CK.hov&&CK.tool==="rect"){const a=CK.ptA,b=CK.hov.p;o.tmpRect=[a,b]}}
@@ -2788,7 +2788,60 @@ function ckHit(w){const tol=12/CK.s;let best=null;const cand=(d,lim,r)=>{if(d<li
       ckSegs(it).forEach((sg,i)=>cand(ckDistSeg(w,sg[0],sg[1]).d,tol+(it.th||.05)/2,{id:it.id,seg:i}))}});
   return best?best.r:null}
 function ckPush(){CK.hist.push(JSON.stringify(CK.plan.items));if(CK.hist.length>80)CK.hist.shift();CK.fut=[];CK.dirty=true;ckDraft()}
-function ckDraft(){try{LS.set("vt_ck_draft",{key:CK.key,plan:CK.plan,at:Date.now()})}catch(e){}}
+
+/* ---------- vt-v56 : croquis gardé à chaque trait (incident du 29/12/2026) ---------- */
+var CK_DRAFTS="vt_ck_drafts",CK_KT=0,CK_KJ="";
+function ckDraftsSave(m){const ks=Object.keys(m).sort((a,b)=>(m[b].at||0)-(m[a].at||0));ks.slice(15).forEach(k=>delete m[k]);
+  for(let t=0;t<4;t++){try{localStorage.setItem(CK_DRAFTS,JSON.stringify(m));return true}catch(e){const o=Object.keys(m).sort((a,b)=>(m[a].at||0)-(m[b].at||0));if(o.length<2)break;delete m[o[0]]}}
+  return false}
+/* copies des croquis en cours ; l'ancienne copie unique de vt-v55 (vt_ck_draft) y est reprise, sans être effacée */
+function ckDrafts(){let m={};try{m=JSON.parse(localStorage.getItem(CK_DRAFTS)||"{}")||{}}catch(e){m={}}
+  try{const old=JSON.parse(localStorage.getItem("vt_ck_draft")||"null");
+    if(old&&old.plan&&old.plan.id&&!old._seen){const k=old.plan.id;if(!m[k]||(m[k].at||0)<(old.at||0))m[k]={key:old.key||"",vid:"",plan:old.plan,at:old.at||0,v55:1};
+      old._seen=1;localStorage.setItem("vt_ck_draft",JSON.stringify(old));ckDraftsSave(m)}}catch(e){}
+  return m}
+function ckDraftDrop(pid,at){if(!pid)return;const m=ckDrafts();if(m[pid]&&(!at||(m[pid].at||0)<=at)){delete m[pid];ckDraftsSave(m)}
+  try{const old=JSON.parse(localStorage.getItem("vt_ck_draft")||"null");if(old&&old.plan&&old.plan.id===pid&&(!at||(old.at||0)<=at))localStorage.removeItem("vt_ck_draft")}catch(e){}}
+function ckDraft(){try{if(!CK.plan||CK.ro)return;const m=ckDrafts();
+  m[CK.plan.id]={key:CK.key,vid:(visEditing&&visEditing.id)||visNewId||"",plan:JSON.parse(JSON.stringify(CK.plan)),at:Date.now()};ckDraftsSave(m)}catch(e){}}
+function ckKeepSoon(){clearTimeout(CK_KT);CK_KT=setTimeout(ckKeep,300)}
+/* après chaque changement : copie du croquis ; hors ligne, aussi la copie de secours de toute la fiche */
+function ckKeep(){clearTimeout(CK_KT);if(!CK.plan||CK.ro||!CK.dirty)return;const j=JSON.stringify(CK.plan);if(j===CK_KJ)return;CK_KJ=j;ckDraft();
+  try{if($("#visDlg").open&&!visRO){visTouched=true;if(!navigator.onLine&&typeof visLocalPut==="function")visLocalPut(visEditing?.id||visNewId,readVisite(),Date.now(),visEditing)}}catch(e){}}
+/* croquis de la fiche, avec celui qu'on est en train de dessiner (pas encore « Enregistrer ») */
+function ckPlansNow(){const pl=JSON.parse(JSON.stringify(visPlans||[]));
+  try{if(CK.plan&&!CK.ro&&CK.dirty&&$("#ckDlg").open){const p=JSON.parse(JSON.stringify(CK.plan));
+    p.items=(p.items||[]).filter(i=>!((i.t==="wall"||i.t==="line")&&(!i.pts||i.pts.length<2)));p.name=((($("#ckName")||{}).value||"").trim())||p.name||"Croquis";
+    const j=pl.findIndex(x=>x&&x.id===p.id);if(j>=0)pl[j]=p;else pl.push(p)}}catch(e){}
+  return pl}
+/* à l'ouverture d'une fiche : copie de croquis plus récente que le croquis enregistré → reprise et enregistrée */
+function ckRescue(id){try{if(visRO||!visPlansReady||!$("#visDlg").open)return;if(id&&(visEditing?.id||visCurId)!==id)return;
+  const m=ckDrafts();let n=0;
+  visPlans.forEach((p,i)=>{const d=p&&m[p.id];if(!d||!d.plan||!Array.isArray(d.plan.items)||!d.plan.items.length)return;
+    if((d.at||0)>(p.updatedAt||0)&&JSON.stringify(d.plan.items)!==JSON.stringify(p.items||[])){visPlans[i]={...d.plan,id:p.id,updatedAt:d.at};n++}});
+  if(!n)return;renderCkList();visTouched=true;visLocalKeep();visAutoSave();
+  toast(n>1?n+" croquis récupérés : la partie non enregistrée a été retrouvée sur cet appareil.":"Croquis récupéré : la partie non enregistrée a été retrouvée sur cet appareil.")}catch(e){}}
+/* copie d'un croquis dont la fiche n'existe nulle part (fiche neuve jamais enregistrée) → fiche « croquis retrouvé » */
+function ckOrphans(){try{if(!ME.uid||!canCroquis()||!canVisites()||typeof visLocalPut!=="function")return;
+  if(!visSrc||!visSrc.mine||!PLANS_SEEN){if((ckOrphans.n=(ckOrphans.n||0)+1)<20)setTimeout(ckOrphans,1500);return}
+  if(visites.some(v=>nPlansOf(v)&&!Array.isArray(v.plans)&&!PLANS[v.id]&&!v._local)){if((ckOrphans.n=(ckOrphans.n||0)+1)<20)setTimeout(ckOrphans,1500);return}
+  const m=ckDrafts(),ids=new Set();Object.values(PLANS).forEach(a=>(a||[]).forEach(p=>p&&ids.add(p.id)));
+  visites.forEach(v=>(Array.isArray(v.plans)?v.plans:[]).forEach(p=>p&&ids.add(p.id)));
+  try{visMyLocals().forEach(c=>((c.o&&c.o.plans)||[]).forEach(p=>p&&ids.add(p.id)))}catch(e){}
+  if($("#ckDlg").open&&CK.plan)ids.add(CK.plan.id);
+  let n=0;Object.entries(m).forEach(([pid,d])=>{if(ids.has(pid)||!d||!d.plan||!(d.plan.items||[]).length)return;
+    if(Date.now()-(d.at||0)>60*864e5)return;
+    const id=d.vid&&!visites.some(v=>v.id===d.vid)?d.vid:visNewIdOf();
+    const p={...d.plan,id:pid,name:(d.plan.name||"Croquis")+" (retrouvé)",updatedAt:d.at||Date.now()};
+    const o={kind:"bien",date:new Date(d.at||Date.now()).toISOString().slice(0,10),visiteur:ME.name||"",plans:[p],photos:[],refs:[],status:"brouillon",shared:false};
+    visLocalPut(id,o,d.at||Date.now(),null);delete m[pid];n++});
+  if(!n)return;ckDraftsSave(m);try{const old=JSON.parse(localStorage.getItem("vt_ck_draft")||"null");if(old&&old.plan&&!ids.has(old.plan.id))localStorage.removeItem("vt_ck_draft")}catch(e){}
+  visMerge();visRestored=false;setTimeout(visDraftRestore,300);
+  toast(n>1?n+" croquis non enregistrés retrouvés sur cet appareil : chacun est dans une fiche « Brouillon » de la liste.":"Un croquis non enregistré a été retrouvé sur cet appareil : il est dans une fiche « Brouillon » de la liste.")}catch(e){}}
+var PLANS_SEEN=false;
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&$("#ckDlg")&&$("#ckDlg").open){CK_KJ="";ckKeep()}});
+window.addEventListener("pagehide",()=>{if($("#ckDlg")&&$("#ckDlg").open){CK_KJ="";ckKeep()}});
+
 function ckEndWall(){CK.fix=false;if(CK.cur){if(CK.cur.pts.length<2)CK.plan.items=ckItems().filter(i=>i!==CK.cur);CK.cur=null}CK.hov=null;ckPanel();ckDraw()}
 function ckAddPoint(p){if(!CK.cur){CK.lastClosed=null;ckPush();CK.cur={t:CK.tool==="line"?"line":"wall",id:ckUid(),pts:[p],closed:false,th:CK.tool==="line"?0:CK.th};CK.plan.items.push(CK.cur)}
   else{const st=CK.cur.pts[0],last=CK.cur.pts[CK.cur.pts.length-1];if(Math.hypot(p[0]-last[0],p[1]-last[1])<.01){ckEndWall();return}ckPush();
@@ -3026,7 +3079,7 @@ function ckUp(e){if(!CK.ptrs.has(e.pointerId)&&!CK.pinch)return;CK.ptrs.delete(e
 /* ---------- ouverture, enregistrement ---------- */
 function ckOpen(idx,ro){try{const k=LS.get("vt_ck_kp",null);CK.kp=k==null?CK_COARSE:!!k}catch(e){CK.kp=CK_COARSE}const base=idx>=0?visPlans[idx]:{id:ckUid(),name:visPlans.length?"Étage "+visPlans.length:"RDC",items:[]};
   CK.idx=idx;CK.ro=!!ro;CK.key=(visEditing?.id||"new")+"/"+base.id;CK.plan=JSON.parse(JSON.stringify(base));CK.hist=[];CK.fut=[];CK.cur=null;CK.sel=null;CK.ptA=null;CK.hov=null;CK.dirty=false;
-  try{const d=LS.get("vt_ck_draft",null);if(!ro&&d&&d.key===CK.key&&d.plan&&d.at>(base.updatedAt||0)&&JSON.stringify(d.plan.items)!==JSON.stringify(base.items)){CK.plan=d.plan;CK.dirty=true;toast("Brouillon non enregistré récupéré")}}catch(e){}
+  try{CK_KJ="";const d=ckDrafts()[base.id]||null;if(!ro&&d&&d.plan&&d.plan.id===base.id&&d.at>(base.updatedAt||0)&&JSON.stringify(d.plan.items)!==JSON.stringify(base.items)){CK.plan=d.plan;CK.dirty=true;toast("Brouillon non enregistré récupéré")}}catch(e){}
   $("#ckName").value=CK.plan.name||"";$("#ckName").disabled=CK.ro;$("#ckSave").hidden=CK.ro;$("#ckClear").hidden=CK.ro;
   $("#ckDlg").showModal();CK.tool=CK.ro?"select":(CK.plan.items.length?"select":"wall");$$("#ckTools button").forEach(b=>{b.classList.toggle("on",b.dataset.tool===CK.tool);b.disabled=CK.ro&&b.dataset.tool!=="select"});
   ckSyncToggles();requestAnimationFrame(()=>{ckFit();ckPanel()})}
@@ -3043,18 +3096,18 @@ async function ckPersist(okMsg){
   toast("Croquis gardé dans la fiche : il sera enregistré avec elle.");return true}
 async function ckSave(){if(!CK.plan||CK.ro)return;ckEndWall();CK.plan.name=$("#ckName").value.trim()||"Croquis";CK.plan.updatedAt=Date.now();
   const p=JSON.parse(JSON.stringify(CK.plan));if(CK.idx>=0)visPlans[CK.idx]=p;else{visPlans.push(p);CK.idx=visPlans.length-1}CK.dirty=false;renderCkList();
-  try{LS.set("vt_ck_draft",null)}catch(e){}await ckPersist("Croquis enregistré")}
+  if(await ckPersist("Croquis enregistré")!==false)ckDraftDrop(p.id,p.updatedAt)}
 function ckDup(i){const s=visPlans[i];if(!s)return;const n=JSON.parse(JSON.stringify(s));n.id=ckUid();n.name=(s.name||"Croquis")+" (copie)";n.updatedAt=Date.now();
   const map={};n.items.forEach(it=>{const o=it.id;it.id=ckUid();map[o]=it.id});n.items.forEach(it=>{if(it.wid)it.wid=map[it.wid]||it.wid});visPlans.splice(i+1,0,n);renderCkList();ckPersist("Croquis dupliqué")}
 function ckDelPlan(i,btn){if(btn.dataset.arm!=="1"){btn.dataset.arm="1";btn.textContent="Confirmer";btn.classList.add("arm");setTimeout(()=>{btn.dataset.arm="";btn.textContent="Supprimer";btn.classList.remove("arm")},3500);return}
-  visPlans.splice(i,1);renderCkList();ckPersist("Croquis supprimé")}
+  const gone=visPlans.splice(i,1)[0];if(gone)ckDraftDrop(gone.id);renderCkList();ckPersist("Croquis supprimé")}
 function ckMount(d){const B=$("#visBody");if(!B)return;$("#ckFs")?.remove();
   B.append(h("fieldset",{id:"ckFs",class:"ckfs"},h("legend",{text:"Croquis et plans"}),
     h("p",{class:"note",text:"Dessine le plan coté du bien : murs, portes, fenêtres, escaliers et cotes. Les longueurs et les surfaces des pièces s’affichent toutes seules, et chaque croquis s’ajoute au PDF de la fiche."}),
     h("div",{class:"cklist",id:"ckList"}),h("div",null,h("button",{type:"button",class:"btn",id:"ckAdd",onclick:()=>ckOpen(-1,false),text:"+ Nouveau croquis"}))));
-  visPlans=JSON.parse(JSON.stringify(plansCached(d)));visPlansReady=true;renderCkList();
+  visPlans=JSON.parse(JSON.stringify(plansCached(d)));visPlansReady=true;renderCkList();{const rid=d&&d.id;setTimeout(()=>ckRescue(rid),0)}
   if(d&&d.id&&!Array.isArray(d.plans)&&!PLANS[d.id]&&nPlansOf(d)){const id=d.id;visPlansReady=false;$("#ckList").replaceChildren(h("span",{class:"note",text:"Chargement des croquis…"}));$("#ckAdd").hidden=true;
-    plansFor(d).then(p=>{if(visEditing&&visEditing.id===id){visPlans=JSON.parse(JSON.stringify(p));visPlansReady=true;renderCkList()}})}}
+    plansFor(d).then(p=>{if(visEditing&&visEditing.id===id){visPlans=JSON.parse(JSON.stringify(p));visPlansReady=true;renderCkList();ckRescue(id)}})}}
 let visPlansReady=true;
 function renderCkList(){const L=$("#ckList");if(!L)return;L.innerHTML="";
   visPlans.forEach((p,i)=>{const n=(p.items||[]).filter(x=>x.t==="wall").length,area=(p.items||[]).filter(x=>x.t==="wall"&&x.closed&&x.pts.length>2).reduce((s,x)=>s+ckArea(x.pts),0);
